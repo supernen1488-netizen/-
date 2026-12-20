@@ -575,5 +575,42 @@ jobs:
                           r.left/(float)pw, r.top/(float)ph, r.width()/(float)pw, r.height()/(float)ph));
                   }
                   SnowService.updateAutoColliders(sb.append(']').toString());
+          }
+                        private void collect(AccessibilityNodeInfo n, List<Rect> out, int[] v, int pw, int ph, float d) {
+                  if (n == null || v[0] > 240 || out.size() >= 40 || !n.isVisibleToUser()) return;
+                  v[0]++;
+                  Rect r = new Rect(); n.getBoundsInScreen(r);
+                  int w = r.width(), h = r.height();
+                  if (w <= 0 || h <= 0 || r.right <= 0 || r.bottom <= 0 || r.left >= pw || r.top >= ph) return;
+                  boolean topOk = r.top > (int)(32*d) && r.top < ph - (int)(38*d);
+                  boolean icon = topOk && n.isClickable() && w >= (int)(36*d) && w <= (int)(135*d) && h >= (int)(36*d) && h <= (int)(165*d);
+                  String cls = n.getClassName() != null ? n.getClassName().toString() : "";
+                  boolean wid = topOk && w > (int)(135*d) && w <= (int)(pw*0.94f) && h >= (int)(42*d) && h <= (int)(ph*0.42f) && (cls.contains("Widget") || (n.isClickable() && n.getChildCount() <= 4));
+                  if (icon || wid) {
+                      int in = icon ? Math.max((int)(6*d), w/8) : (int)(10*d);
+                      int sx = r.left + in, sw = Math.max((int)(20*d), w - in*2), sy = r.top + (int)(3*d);
+                      boolean dup = false;
+                      for (Rect o : out) if (Math.abs(o.top - sy) < (int)(12*d) && Math.abs(o.left - sx) < (int)(20*d)) { dup = true; break; }
+                      if (!dup) out.add(new Rect(sx, sy, sx + sw, sy + (int)(4*d)));
+                      if (icon) return;
+                  }
+                  for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out, v, pw, ph, d);
               }
-              private void collect(Accessibilit
+          }
+          EOF
+
+          "$BT/aapt2" compile --dir res -o build/res.zip
+          "$BT/aapt2" link -o build/unsigned.apk -I "$PLAT/android.jar" --manifest AndroidManifest.xml --java build/gen -A assets --auto-add-overlay build/res.zip
+          javac -source 8 -target 8 -classpath "$PLAT/android.jar" -d build/classes build/gen/com/snowoverlay/app/R.java src/com/snowoverlay/app/*.java
+          "$BT/d8" --min-api 26 --lib "$PLAT/android.jar" --output build/dex $(find build/classes -name '*.class')
+          cp build/unsigned.apk build/with_dex.apk
+          (cd build/dex && zip -j ../with_dex.apk classes.dex)
+          "$BT/zipalign" -f -p 4 build/with_dex.apk build/aligned.apk
+          keytool -genkeypair -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=SnowOverlay,O=User,C=RU"
+          "$BT/apksigner" sign --ks build/debug.keystore --ks-pass pass:android --key-pass pass:android --out SnowOverlay.apk build/aligned.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnowOverlay-APK
+          path: app/SnowOverlay.apk
