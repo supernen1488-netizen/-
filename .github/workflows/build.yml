@@ -22,14 +22,14 @@ jobs:
           set -e
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BT=$(ls -d "$SDK/build-tools/"* 2>/dev/null | sort -V | tail -n 1)
-          PLAT=$(ls -d "$SDK/platforms/android-"* 2>/dev/null | grep -E 'android-[0-9]+$' | sort -V | tail -n 1)
-          if [ -z "$BT" ] || [ -z "$PLAT" ]; then
+          PLAT=$(ls -d "$SDK/platforms/android-"* 2>/dev/null \vert{} grep -E 'android-[0-9]+$' | sort -V | tail -n 1)
+          if [ -z "$BT" ] \vert{}\vert{} [ -z "$PLAT" ]; then
             yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
             BT="$SDK/build-tools/34.0.0"
             PLAT="$SDK/platforms/android-34"
           fi
 
-          mkdir -p app/assets app/res/values app/res/drawable app/res/xml app/src/com/snowoverlay/app app/build/gen app/build/classes app/build/dex
+          mkdir -p app/assets app/res/values app/res/drawable app/src/com/snowoverlay/app app/build/gen app/build/classes app/build/dex
           cd app
 
           cat << 'EOF' > assets/index.html
@@ -39,8 +39,11 @@ jobs:
           *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
           html,body{width:100%;height:100%;overflow:hidden;background:transparent!important;user-select:none;touch-action:none;font-family:sans-serif}
           #c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
-          #fab{position:fixed;bottom:26px;right:16px;width:44px;height:44px;border-radius:14px;border:1px solid #00e5ff;background:rgba(0,0,0,.85);color:#00e5ff;display:none;place-items:center;font-size:20px;z-index:20}
-          #bg{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s;z-index:30}
+          #scrBox{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden;display:none}
+          #scrImg{position:absolute;left:-7%;top:-7%;width:114%;height:114%;object-fit:cover;will-change:transform,opacity,filter}
+          #fx{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:12;pointer-events:none}
+          #fab{position:fixed;bottom:26px;right:16px;width:44px;height:44px;border-radius:14px;border:1px solid #00e5ff;background:rgba(0,0,0,.88);color:#00e5ff;display:none;place-items:center;font-size:20px;z-index:20}
+          #bg{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:.2s;z-index:30}
           #bg.on{opacity:1;pointer-events:auto}
           #drw{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:100%;max-width:480px;max-height:74vh;background:#000;border-top:1px solid #00e5ff;border-radius:20px 20px 0 0;padding:14px 16px 26px;color:#eef6ff;z-index:40;transition:transform .22s;overflow-y:auto;touch-action:pan-y}
           #drw.on{transform:translate(-50%,0)}
@@ -50,20 +53,22 @@ jobs:
           .row{margin-bottom:10px}.lb{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}.lb span:last-child{color:#00e5ff}
           input[type=range]{width:100%;accent-color:#00e5ff}
           .tg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
-          .tg label{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:10px;background:#0d1219;border:1px solid #1e2a38;font-size:12px}
+          .tg label{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:10px;background:#0b0f16;border:1px solid #1e2a38;font-size:12px}
           .ac{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
           .ac button{padding:10px;border-radius:11px;border:1px solid #00e5ff;background:rgba(0,229,255,.15);color:#00e5ff;font-weight:700;font-size:12px}
           .ac button.red{border-color:#ff3c78;background:rgba(255,60,120,.15);color:#ff6b98}
           </style></head><body>
           <canvas id="c"></canvas>
+          <div id="scrBox"><img id="scrImg" alt=""></div>
+          <canvas id="fx"></canvas>
           <button id="fab">⚙</button>
           <div id="bg"></div>
           <div id="drw">
-            <div class="hd"><b>Настройки снега 2.2</b><button id="bx">&times;</button></div>
-            <div class="row"><div class="lb"><span>Количество</span><span id="vC"></span></div><input type="range" id="oC" min="400" max="2600" step="100"></div>
+            <div class="hd"><b>Настройки снега 2.3</b><button id="bx">&times;</button></div>
+            <div class="row"><div class="lb"><span>Количество</span><span id="vC"></span></div><input type="range" id="oC" min="300" max="2600" step="100"></div>
             <div class="row"><div class="lb"><span>Размер</span><span id="vS"></span></div><input type="range" id="oS" min="0.8" max="2.2" step="0.1"></div>
             <div class="row"><div class="lb"><span>Скорость</span><span id="vSp"></span></div><input type="range" id="oSp" min="0.5" max="2.2" step="0.1"></div>
-            <div class="row"><div class="lb"><span>Толщина слоя</span><span id="vP"></span></div><input type="range" id="oP" min="3" max="18" step="1"></div>
+            <div class="row"><div class="lb"><span>Снег снизу (слой)</span><span id="vP"></span></div><input type="range" id="oP" min="0" max="24" step="1"></div>
             <div class="row"><div class="lb"><span>Отступ снизу</span><span id="vF"></span></div><input type="range" id="oF" min="0" max="80" step="2"></div>
             <div class="tg">
               <label><span>Авто-таяние</span><input type="checkbox" id="oM"></label>
@@ -75,34 +80,35 @@ jobs:
           </div>
           <script>
           (()=>{
-          const g=id=>document.getElementById(id),cv=g('c'),ctx=cv.getContext('2d',{alpha:true}),pc=document.createElement('canvas'),px=pc.getContext('2d');
-          const K='snow_cfg_22';
-          const cfg={count:1500,size:1.15,speed:1.05,pile:7,floor:14,melt:true,shake:true,gust:true,tilt:true};
+          const g=id=>document.getElementById(id),cv=g('c'),ctx=cv.getContext('2d',{alpha:true});
+          const fx=g('fx'),fxc=fx.getContext('2d',{alpha:true}),sBox=g('scrBox'),sImg=g('scrImg');
+          const pc=document.createElement('canvas'),px=pc.getContext('2d');
+          const K='snow_cfg_23';
+          const cfg={count:1500,size:1.15,speed:1.05,pile:8,floor:14,melt:true,shake:true,gust:true,tilt:true};
           try{Object.assign(cfg,JSON.parse(localStorage.getItem(K)||'{}'))}catch(_){}
           const sv=()=>{try{localStorage.setItem(K,JSON.stringify(cfg))}catch(_){}};
-          let W=0,H=0,dpr=1,cs=2,gw=0,gh=0,fgy=0,snow=new Uint8Array(0),img=null,buf=null,open=false;
-          const pk=(r,gr,b,a)=>((a<<24)|(b<<16)|(gr<<8)|r)>>>0,C1=pk(255,255,255,245),C2=pk(220,240,255,225);
+          let W=0,H=0,dpr=1,cs=2,gw=0,gh=0,fgy=0,snow=new Uint8Array(0),img=null,buf=null;
+          const pk=(r,gr,b,a)=>((a<<24)|(b<<16)|(gr<<8)|r)>>>0,C1=pk(255,255,255,248),C2=pk(220,240,255,228);
           const MS=2600,sx=new Float32Array(MS),sy=new Float32Array(MS),svx=new Float32Array(MS),svy=new Float32Array(MS),sr=new Float32Array(MS),sa=new Float32Array(MS),sp=new Float32Array(MS);
-          const MB=2200,bx=new Float32Array(MB),by=new Float32Array(MB),bvx=new Float32Array(MB),bvy=new Float32Array(MB),bl=new Float32Array(MB);
-          let bh=0,tw=0,fc=0,tm=0;const ptr=new Map();
+          const MB=2600,bx=new Float32Array(MB),by=new Float32Array(MB),bvx=new Float32Array(MB),bvy=new Float32Array(MB),bl=new Float32Array(MB);
+          let bh=0,tw=0,mvx=0,mvy=0,fc=0,tm=0;const ptr=new Map();
           const spw=(i,ry)=>{sx[i]=Math.random()*W;sy[i]=ry?Math.random()*H:-Math.random()*40-2;svy[i]=.75+Math.random()*.9;svx[i]=(Math.random()-.5)*.3;sr[i]=.6+Math.random()*.6;sa[i]=.65+Math.random()*.35;sp[i]=Math.random()*6.28};
           const blw=(x,y,vx,vy)=>{const i=bh;bh=(bh+1)%MB;bx[i]=x;by[i]=y;bvx[i]=vx;bvy[i]=vy;bl[i]=1};
-          function updF(){fgy=Math.max(12,gh-1-Math.round(cfg.floor/cs));for(let y=fgy+1;y<gh;y++)snow.fill(0,y*gw,(y+1)*gw)}
+          function updF(){fgy=Math.max(12,gh-1-Math.round(cfg.floor/cs));for(let y=fgy+1;y<gh;y++)snow.fill(0,y*gw,(y+1)*gw);trimPile()}
+          function trimPile(){const topMin=Math.max(0,fgy-cfg.pile);for(let y=0;y<topMin;y++)snow.fill(0,y*gw,(y+1)*gw);if(cfg.pile<=0)snow.fill(0)}
           function rsz(){
             W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
-            cv.width=Math.floor(W*dpr);cv.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+            cv.width=fx.width=Math.floor(W*dpr);cv.height=fx.height=Math.floor(H*dpr);
+            ctx.setTransform(dpr,0,0,dpr,0,0);fxc.setTransform(dpr,0,0,dpr,0,0);
             gw=Math.ceil(W/cs);gh=Math.ceil(H/cs);pc.width=gw;pc.height=gh;
             img=px.createImageData(gw,gh);buf=new Uint32Array(img.data.buffer);
             snow=new Uint8Array(gw*gh);updF();for(let i=0;i<MS;i++)spw(i,true);
           }
-          function colHeight(x){
-            let h=0;
-            for(let y=fgy;y>=0;y--){if(snow[y*gw+x])h++;else break}
-            return h;
-          }
+          function colH(x){let h=0;for(let y=fgy;y>=0;y--){if(snow[y*gw+x])h++;else break}return h}
           function dep(x,y){
+            if(cfg.pile<=0)return false;
             const gx=Math.max(0,Math.min(gw-1,Math.floor(x/cs)));
-            if(colHeight(gx)>=cfg.pile)return false;
+            if(colH(gx)>=cfg.pile)return false;
             const gy=Math.max(fgy-cfg.pile,Math.min(fgy,Math.floor(y/cs)));
             if(!snow[gy*gw+gx]){snow[gy*gw+gx]=1;return true}
             if(gy>fgy-cfg.pile&&!snow[(gy-1)*gw+gx]){snow[(gy-1)*gw+gx]=1;return true}
@@ -112,40 +118,132 @@ jobs:
             const R2=R*R,x0=Math.max(0,Math.floor((x-R)/cs)),x1=Math.min(gw-1,Math.ceil((x+R)/cs)),y0=Math.max(0,Math.floor((y-R)/cs)),y1=Math.min(fgy,Math.ceil((y+R)/cs));
             for(let gy=y0;gy<=y1;gy++){const dy=gy*cs+1-y,rw=gy*gw;for(let gx=x0;gx<=x1;gx++){const i=rw+gx;if(!snow[i])continue;const dx=gx*cs+1-x,d2=dx*dx+dy*dy;if(d2>R2)continue;const d=Math.sqrt(d2)||1,fo=1-d/R;snow[i]=0;blw(gx*cs,gy*cs,Math.max(-14,Math.min(14,vx*.45+dx/d*fo*4.5)),Math.max(-14,Math.min(10,vy*.45+dy/d*fo*4.5-2)))}}
           }
+          function micBlow(pwr){
+            const p=Math.max(.6,Math.min(3.5,pwr||1));
+            mvx+=(Math.random()-.5)*9*p;mvy=Math.max(-10,mvy-3.5*p);
+            const topMin=Math.max(0,fgy-cfg.pile),prob=Math.min(.78,.24*p);
+            for(let y=topMin;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){const i=rw+x;if(snow[i]&&Math.random()<prob){snow[i]=0;if(Math.random()<.65)blw(x*cs,y*cs,(Math.random()-.5)*13*p,-3.2-Math.random()*7.5*p)}}}
+          }
           function shk(){
             if(!cfg.shake)return;
-            for(let y=0;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){const i=rw+x;if(snow[i]&&Math.random()<.85){snow[i]=0;if(Math.random()<.45)blw(x*cs,y*cs,(Math.random()-.5)*10,-3-Math.random()*5)}}}
+            for(let y=0;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){const i=rw+x;if(snow[i]&&Math.random()<.88){snow[i]=0;if(Math.random()<.5)blw(x*cs,y*cs,(Math.random()-.5)*11,-3-Math.random()*5.5)}}}
           }
           function clr(){snow.fill(0);bl.fill(0)}
           function meltStep(){
-            if(!cfg.melt||(fc%6)!==0)return;
+            if(!cfg.melt||cfg.pile<=0||(fc%6)!==0)return;
             const topMin=Math.max(0,fgy-cfg.pile);
-            for(let x=0;x<gw;x++){
-              if(Math.random()>.05)continue;
-              for(let y=topMin;y<=fgy;y++){
-                const i=y*gw+x;
-                if(snow[i]){snow[i]=0;break}
+            for(let x=0;x<gw;x++){if(Math.random()>.05)continue;for(let y=topMin;y<=fgy;y++){const i=y*gw+x;if(snow[i]){snow[i]=0;break}}}
+          }
+
+          /* Screamer Impact + Heavy Dust/Smoke Explosion */
+          let scrOn=false,scrT=0,fls=0;
+          const smk=[],spk=[],rng=[];
+          function spawnImpact(){
+            scrOn=true;scrT=0;fls=1;smk.length=0;spk.length=0;rng.length=0;
+            sBox.style.display='block';
+            const cx=W*.5,cy=H*.5;
+            rng.push({x:cx,y:cy,r:18,vr:36,a:1,lw:18,col:'255,245,230'},{x:cx,y:cy,r:10,vr:22,a:.85,lw:32,col:'185,180,172'});
+            for(let i=0;i<90;i++){
+              const edge=i>=48,ang=Math.random()*6.283,spd=edge?(5+Math.random()*13):(7+Math.random()*22);
+              const px0=edge?(Math.random()*W):cx+(Math.random()-.5)*W*.25;
+              const py0=edge?(Math.random()<.65?H*.88+Math.random()*H*.12:Math.random()*H):cy+(Math.random()-.5)*H*.25;
+              const vx=edge?((px0-cx)/W*10+(Math.random()-.5)*8):Math.cos(ang)*spd;
+              const vy=edge?(-4-Math.random()*12):Math.sin(ang)*spd;
+              const tone=Math.random()<.35?'235,230,222':Math.random()<.7?'155,150,145':'62,58,56';
+              smk.push({x:px0,y:py0,vx,vy,r:24+Math.random()*42,vr:1.4+Math.random()*2.8,a:.78+Math.random()*.22,life:1.15+Math.random()*.85,t:0,col:tone});
+            }
+            for(let i=0;i<58;i++){
+              const ang=Math.random()*6.283,spd=12+Math.random()*26;
+              spk.push({x:cx,y:cy,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,len:14+Math.random()*28,a:1,life:.45+Math.random()*.45,t:0,hot:Math.random()<.45});
+            }
+            micBlow(3.2);
+          }
+          function runScreamer(url){
+            if(!url)return;
+            sImg.onload=()=>{sImg.onload=null;spawnImpact()};
+            sImg.src=url;
+            if(sImg.complete&&sImg.naturalWidth>0){sImg.onload=null;spawnImpact()}
+          }
+          function stepFx(dt){
+            if(!scrOn&&smk.length===0&&spk.length===0&&rng.length===0)return;
+            fxc.clearRect(0,0,W,H);
+            const sec=dt*.01667;
+            if(scrOn){
+              scrT+=sec;
+              if(scrT<0.07){
+                const k=scrT/0.07,sc=2.7-1.72*(k*k);
+                sImg.style.opacity=Math.min(1,k*3);
+                sImg.style.transform='scale('+sc.toFixed(3)+')';
+                sImg.style.filter='brightness('+(2.3-1.2*k).toFixed(2)+') contrast(1.3)';
+              }else if(scrT<0.95){
+                const dk=Math.max(0,1-(scrT-0.07)/0.45),sh=dk*dk;
+                const tx=(Math.random()-.5)*52*sh,ty=(Math.random()-.5)*52*sh,rt=(Math.random()-.5)*8*sh;
+                const sc=1.0+0.06*sh+(scrT-0.07)*0.07;
+                sImg.style.opacity='1';
+                sImg.style.transform='translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) rotate('+rt.toFixed(2)+'deg) scale('+sc.toFixed(3)+')';
+                sImg.style.filter='contrast('+(1+0.25*sh).toFixed(2)+')';
+              }else if(scrT<1.12){
+                const k=(scrT-0.95)/0.17;
+                sImg.style.opacity=(1-k).toFixed(2);
+                sImg.style.transform='scale('+(1.07+k*.18).toFixed(3)+')';
+                sImg.style.filter='none';
+              }else{
+                scrOn=false;sBox.style.display='none';sImg.style.opacity='0';
               }
             }
+            if(fls>0){
+              fxc.fillStyle='rgba(255,250,245,'+(fls*.75).toFixed(3)+')';
+              fxc.fillRect(0,0,W,H);fls=Math.max(0,fls-sec*12);
+            }
+            for(let i=rng.length-1;i>=0;i--){
+              const o=rng[i];o.r+=o.vr*dt;o.vr*=.95;o.a-=sec*2.4;
+              if(o.a<=0){rng.splice(i,1);continue}
+              fxc.beginPath();fxc.arc(o.x,o.y,o.r,0,6.283);
+              fxc.strokeStyle='rgba('+o.col+','+o.a.toFixed(3)+')';
+              fxc.lineWidth=Math.max(1,o.lw*o.a);fxc.stroke();
+            }
+            for(let i=smk.length-1;i>=0;i--){
+              const o=smk[i];o.t+=sec;
+              if(o.t>=o.life){smk.splice(i,1);continue}
+              o.vx*=Math.pow(.90,dt);o.vy=o.vy*Math.pow(.90,dt)-.06*dt;
+              o.x+=o.vx*dt;o.y+=o.vy*dt;o.r+=o.vr*dt;
+              const al=o.a*(1-o.t/o.life);
+              const gr=fxc.createRadialGradient(o.x,o.y,o.r*.1,o.x,o.y,o.r);
+              gr.addColorStop(0,'rgba('+o.col+','+(al*.72).toFixed(3)+')');
+              gr.addColorStop(.55,'rgba('+o.col+','+(al*.34).toFixed(3)+')');
+              gr.addColorStop(1,'rgba('+o.col+',0)');
+              fxc.fillStyle=gr;fxc.beginPath();fxc.arc(o.x,o.y,o.r,0,6.283);fxc.fill();
+            }
+            for(let i=spk.length-1;i>=0;i--){
+              const o=spk[i];o.t+=sec;
+              if(o.t>=o.life){spk.splice(i,1);continue}
+              o.vx*=Math.pow(.94,dt);o.vy=o.vy*Math.pow(.94,dt)+.38*dt;
+              const nx=o.x+o.vx*dt,ny=o.y+o.vy*dt,al=1-o.t/o.life;
+              fxc.strokeStyle=o.hot?'rgba(255,205,120,'+al.toFixed(2)+')':'rgba(235,235,235,'+al.toFixed(2)+')';
+              fxc.lineWidth=o.hot?3:2;fxc.beginPath();fxc.moveTo(o.x,o.y);fxc.lineTo(nx,ny);fxc.stroke();
+              o.x=nx;o.y=ny;
+            }
           }
+
           let lt=performance.now();
           function loop(ts){
             requestAnimationFrame(loop);
             const dt=Math.min(34,ts-lt)/16.67;lt=ts;tm+=dt*.016;fc++;
+            mvx*=Math.pow(.88,dt);mvy*=Math.pow(.88,dt);
             meltStep();
-            const cw=(cfg.gust?Math.sin(tm*.65)*.35+Math.sin(tm*1.7)*.2:0)+(cfg.tilt?tw:0);
+            const cw=(cfg.gust?Math.sin(tm*.65)*.35+Math.sin(tm*1.7)*.2:0)+(cfg.tilt?tw:0)+mvx;
             ctx.clearRect(0,0,W,H);
             buf.fill(0);
             const topMin=Math.max(0,fgy-cfg.pile);
-            for(let y=topMin;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){if(snow[rw+x])buf[rw+x]=y===topMin?C1:C2}}
+            if(cfg.pile>0){for(let y=topMin;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){if(snow[rw+x])buf[rw+x]=y===topMin?C1:C2}}}
             px.putImageData(img,0,0);ctx.drawImage(pc,0,0,W,H);
             const fp=fgy*cs;ctx.fillStyle='#fff';
             for(let i=0;i<cfg.count;i++){
-              const tvx=cw+Math.sin(tm*2.1+sp[i])*.3,tvy=(.9+(i%7)*.12)*cfg.speed;
-              svx[i]+=(tvx-svx[i])*.07*dt;svy[i]+=(tvy-svy[i])*.07*dt;
-              const ox=sx[i],oy=sy[i],nx=ox+svx[i]*dt,ny=oy+svy[i]*dt;
-              if(ny>=fp-cfg.pile*cs&&ny<=fp+2&&nx>=0&&nx<W&&ny>=fp&&dep(nx,fp)){spw(i,false);continue}
-              sx[i]=nx<0?nx+W:nx>=W?nx-W:nx;sy[i]=ny;if(ny>H+8)spw(i,false);
+              const tvx=cw+Math.sin(tm*2.1+sp[i])*.3,tvy=Math.max(-6,(.9+(i%7)*.12)*cfg.speed+mvy*.45);
+              svx[i]+=(tvx-svx[i])*.08*dt;svy[i]+=(tvy-svy[i])*.08*dt;
+              const nx=sx[i]+svx[i]*dt,ny=sy[i]+svy[i]*dt;
+              if(cfg.pile>0&&svy[i]>0&&ny>=fp&&ny<=fp+3&&nx>=0&&nx<W&&dep(nx,fp)){spw(i,false);continue}
+              sx[i]=nx<0?nx+W:nx>=W?nx-W:nx;sy[i]=ny;if(ny>H+8||ny<-70)spw(i,false);
               const sz=Math.max(1,sr[i]*cfg.size*1.35);ctx.globalAlpha=sa[i];ctx.fillRect(sx[i],sy[i],sz,sz);
             }
             ctx.fillStyle='#eaf7ff';
@@ -153,36 +251,38 @@ jobs:
               if(bl[i]<=0)continue;
               bvx[i]=bvx[i]*Math.pow(.95,dt)+cw*.04*dt;bvy[i]=bvy[i]*Math.pow(.97,dt)+.15*cfg.speed*dt;
               const nx=bx[i]+bvx[i]*dt,ny=by[i]+bvy[i]*dt;bl[i]-=.008*dt;
-              if(nx<-20||nx>W+20||ny>H+20||ny<-80){bl[i]=0;continue}
+              if(nx<-20||nx>W+20||ny>H+20||ny<-100){bl[i]=0;continue}
               bx[i]=nx;by[i]=ny;ctx.globalAlpha=Math.min(.9,bl[i]*1.2);ctx.fillRect(nx,ny,cfg.size*1.2,cfg.size*1.2);
             }
             ctx.globalAlpha=1;
+            stepFx(dt);
           }
           cv.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});blow(e.clientX,e.clientY,0,-2.5)},{passive:true});
           cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;blow(e.clientX,e.clientY,Math.max(-24,Math.min(24,dx)),Math.max(-24,Math.min(24,dy)));p.x=e.clientX;p.y=e.clientY},{passive:true});
           cv.addEventListener('pointerup',e=>ptr.delete(e.pointerId),{passive:true});
           cv.addEventListener('pointercancel',e=>ptr.delete(e.pointerId),{passive:true});
-          const tog=o=>{open=o;g('drw').classList.toggle('on',o);g('bg').classList.toggle('on',o)};
+          const tog=o=>{g('drw').classList.toggle('on',o);g('bg').classList.toggle('on',o)};
           g('fab').onclick=()=>tog(true);g('bx').onclick=()=>tog(false);g('bg').onclick=()=>tog(false);
           const bnd=(id,vi,k,fm,fn)=>{const e=g(id),v=g(vi);e.value=cfg[k];v.textContent=fm(cfg[k]);e.oninput=()=>{cfg[k]=parseFloat(e.value);v.textContent=fm(cfg[k]);sv();if(fn)fn()}};
-          bnd('oC','vC','count',v=>Math.round(v));bnd('oS','vS','size',v=>v.toFixed(1)+'px');bnd('oSp','vSp','speed',v=>v.toFixed(1)+'x');bnd('oP','vP','pile',v=>Math.round(v)+'px');bnd('oF','vF','floor',v=>Math.round(v)+'px',updF);
+          bnd('oC','vC','count',v=>Math.round(v));bnd('oS','vS','size',v=>v.toFixed(1)+'px');bnd('oSp','vSp','speed',v=>v.toFixed(1)+'x');bnd('oP','vP','pile',v=>Math.round(v)+'px',trimPile);bnd('oF','vF','floor',v=>Math.round(v)+'px',updF);
           const chk=(id,k)=>{const e=g(id);e.checked=!!cfg[k];e.onchange=()=>{cfg[k]=e.checked;sv()}};
           chk('oM','melt');chk('oSh','shake');chk('oG','gust');chk('oTl','tilt');
           g('bSh').onclick=shk;g('bCl').onclick=clr;
-          window.SnowOverlay={setSettingsButtonVisible:v=>{g('fab').style.display=v?'grid':'none'},closeDrawer:()=>tog(false),setTilt:v=>{tw=v},shake:shk,clear:clr};
+          window.SnowOverlay={setSettingsButtonVisible:v=>{g('fab').style.display=v?'grid':'none'},closeDrawer:()=>tog(false),setTilt:v=>{tw=v},micBlow,screamer:runScreamer,shake:shk,clear:clr};
           addEventListener('resize',rsz);rsz();requestAnimationFrame(loop);
           })();
           </script></body></html>
           EOF
-
           cat << 'EOF' > AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-              package="com.snowoverlay.app" android:versionCode="4" android:versionName="2.2">
+              package="com.snowoverlay.app" android:versionCode="5" android:versionName="2.3">
               <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
               <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <application android:label="@string/app_name" android:icon="@drawable/ic_snow"
                   android:hardwareAccelerated="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -193,7 +293,8 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
-                  <service android:name=".SnowService" android:exported="false" android:foregroundServiceType="specialUse">
+                  <service android:name=".SnowService" android:exported="false"
+                      android:foregroundServiceType="specialUse|microphone">
                       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Snow overlay" />
                   </service>
               </application>
@@ -211,99 +312,284 @@ jobs:
               <path android:strokeColor="#00E5FF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M12,2L12,22M2,12L22,12M4.9,4.9L19.1,19.1M19.1,4.9L4.9,19.1" />
           </vector>
           EOF
-                    cat << 'EOF' > src/com/snowoverlay/app/MainActivity.java
+
+          cat << 'EOF' > src/com/snowoverlay/app/MainActivity.java
           package com.snowoverlay.app;
           import android.Manifest;
           import android.app.Activity;
-          import android.content.Intent;
+          import android.content.*;
           import android.content.pm.PackageManager;
-          import android.graphics.Color;
+          import android.graphics.*;
           import android.net.Uri;
           import android.os.*;
           import android.provider.Settings;
-          import android.view.Gravity;
+          import android.view.*;
           import android.widget.*;
+          import java.io.*;
+          import java.util.*;
 
           public class MainActivity extends Activity {
-              private TextView st;
+              private TextView st, phInfo;
+              private SharedPreferences sp;
+              private TextView lbMin, lbMax;
+              private SeekBar sbMin, sbMax;
+
               @Override protected void onCreate(Bundle b) {
                   super.onCreate(b);
+                  sp = getSharedPreferences("snow_prefs", MODE_PRIVATE);
                   if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                       requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+
                   ScrollView sc = new ScrollView(this); sc.setBackgroundColor(Color.BLACK);
-                  LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.VERTICAL); r.setGravity(Gravity.CENTER_HORIZONTAL); r.setPadding(52, 88, 52, 52);
-                  TextView t = new TextView(this); t.setText("SnowOverlay 2.2"); t.setTextColor(Color.parseColor("#00E5FF")); t.setTextSize(25); t.setGravity(Gravity.CENTER); r.addView(t);
-                  st = new TextView(this); st.setTextColor(Color.parseColor("#A0AEC0")); st.setTextSize(13.5f); st.setPadding(0, 18, 0, 34); st.setGravity(Gravity.CENTER); r.addView(st);
-                  r.addView(btn("1. Разрешить поверх окон", "#141C27", "#FFFFFF", v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
-                  r.addView(btn("2. Запустить снег", "#00E5FF", "#000000", v -> {
-                      if (!Settings.canDrawOverlays(this)) return;
+                  LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.VERTICAL);
+                  r.setPadding(42, 72, 42, 56);
+
+                  TextView t = new TextView(this);
+                  t.setText("SnowOverlay 2.3"); t.setTextColor(Color.parseColor("#00E5FF"));
+                  t.setTextSize(24); t.setGravity(Gravity.CENTER); r.addView(t);
+
+                  st = new TextView(this); st.setTextColor(Color.parseColor("#94A3B8"));
+                  st.setTextSize(13); st.setPadding(0, 12, 0, 22); st.setGravity(Gravity.CENTER); r.addView(st);
+
+                  r.addView(btn("1. Разрешить поверх окон", "#121822", "#FFFFFF", v ->
+                      startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
+                  r.addView(btn("2. Разрешить микрофон (сдув пшш/пф)", "#121822", "#00E5FF", v ->
+                      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 102)));
+
+                  LinearLayout card = new LinearLayout(this);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  card.setBackgroundColor(Color.parseColor("#0B0F16"));
+                  card.setPadding(30, 26, 30, 26);
+                  LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+                  clp.setMargins(0, 4, 0, 22); card.setLayoutParams(clp);
+
+                  TextView ct = new TextView(this); ct.setText("СКРИМЕРЫ И МИКРОФОН");
+                  ct.setTextColor(Color.parseColor("#00E5FF")); ct.setTextSize(13); ct.setPadding(0, 0, 0, 14);
+                  card.addView(ct);
+
+                  phInfo = new TextView(this); phInfo.setTextColor(Color.parseColor("#CBD5E1"));
+                  phInfo.setTextSize(13); phInfo.setPadding(0, 0, 0, 12); card.addView(phInfo);
+
+                  card.addView(btn("+ Добавить фото из галереи", "#0F2633", "#00E5FF", v -> pickPhotos()));
+
+                  LinearLayout row2 = new LinearLayout(this); row2.setOrientation(LinearLayout.HORIZONTAL);
+                  Button bClr = btn("Очистить фото", "#26101B", "#FF5C8A", v -> { clearPhotos(); updStatus(); });
+                  Button bTst = btn("Тест скримера", "#162030", "#7CEEFF", v -> testScreamer());
+                  LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, -2, 1f); p1.setMargins(0, 0, 10, 14); bClr.setLayoutParams(p1);
+                  LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, -2, 1f); p2.setMargins(10, 0, 0, 14); bTst.setLayoutParams(p2);
+                  row2.addView(bClr); row2.addView(bTst); card.addView(row2);
+
+                  card.addView(sw("Скримеры включены", sp.getBoolean("scr_on", true), ch -> { sp.edit().putBoolean("scr_on", ch).apply(); syncSvc(); }));
+
+                  addSlider(card, "Интервал таймера", 5, 30, sp.getInt("scr_win", 5), " мин", v -> { sp.edit().putInt("scr_win", v).apply(); syncSvc(); });
+
+                  int curMin = sp.getInt("scr_min", 1), curMax = Math.max(curMin, sp.getInt("scr_max", 3));
+                  lbMin = mkLabel("Мин. скримеров за интервал: " + curMin); card.addView(lbMin);
+                  sbMin = mkSeek(4, curMin - 1, v -> {
+                      int val = v + 1;
+                      sp.edit().putInt("scr_min", val).apply();
+                      lbMin.setText("Мин. скримеров за интервал: " + val);
+                      if (sbMax != null && sbMax.getProgress() + 1 < val) sbMax.setProgress(val - 1);
+                      syncSvc();
+                  }); card.addView(sbMin);
+
+                  lbMax = mkLabel("Макс. скримеров за интервал: " + curMax); card.addView(lbMax);
+                  sbMax = mkSeek(9, curMax - 1, v -> {
+                      int val = v + 1;
+                      int mn = sp.getInt("scr_min", 1);
+                      if (val < mn) { val = mn; sbMax.setProgress(val - 1); }
+                      sp.edit().putInt("scr_max", val).apply();
+                      lbMax.setText("Макс. скримеров за интервал: " + val);
+                      syncSvc();
+                  }); card.addView(sbMax);
+
+                  card.addView(sw("Микрофон всегда активен (сдув)", sp.getBoolean("mic_on", true), ch -> { sp.edit().putBoolean("mic_on", ch).apply(); syncSvc(); }));
+                  addSlider(card, "Чувствительность микрофона", 1, 10, sp.getInt("mic_sens", 6), "/10", v -> sp.edit().putInt("mic_sens", v).apply());
+                  r.addView(card);
+
+                  r.addView(btn("ЗАПУСТИТЬ СНЕГ", "#00E5FF", "#000000", v -> {
+                      if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Сначала разреши поверх окон", Toast.LENGTH_SHORT).show(); return; }
                       startForegroundService(new Intent(this, SnowService.class));
                       moveTaskToBack(true);
                   }));
-                  r.addView(btn("Настройки / Сдуть", "#1A2230", "#7CEEFF", v -> {
+                  r.addView(btn("Настройки снега (слой снизу / размер)", "#162030", "#7CEEFF", v -> {
                       if (!Settings.canDrawOverlays(this)) return;
                       Intent i = new Intent(this, SnowService.class); i.setAction(SnowService.ACTION_INTERACTIVE_ON);
                       startForegroundService(i); moveTaskToBack(true);
                   }));
-                  r.addView(btn("Остановить снег", "#2B111E", "#FF5C8A", v -> stopService(new Intent(this, SnowService.class))));
+                  r.addView(btn("Остановить всё", "#2B111E", "#FF5C8A", v -> stopService(new Intent(this, SnowService.class))));
+
                   sc.addView(r); setContentView(sc);
               }
-              @Override protected void onResume() { super.onResume(); st.setText("Поверх окон: " + (Settings.canDrawOverlays(this) ? "ВКЛ" : "ВЫКЛ")); }
-              private Button btn(String tx, String bg, String fg, android.view.View.OnClickListener l) {
-                  Button b = new Button(this); b.setText(tx); b.setAllCaps(false); b.setTextSize(14.5f);
+
+              @Override protected void onResume() { super.onResume(); updStatus(); }
+              @Override public void onRequestPermissionsResult(int rc, String[] p, int[] gr) { super.onRequestPermissionsResult(rc, p, gr); updStatus(); syncSvc(); }
+
+              private void updStatus() {
+                  boolean ov = Settings.canDrawOverlays(this);
+                  boolean mc = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                  int cnt = photoCount();
+                  st.setText("Поверх окон: " + (ov ? "ВКЛ" : "ВЫКЛ") + "  •  Микрофон: " + (mc ? "ВКЛ" : "ВЫКЛ"));
+                  phInfo.setText("Загружено фото скримеров: " + cnt + " шт.");
+              }
+              private void syncSvc() { SnowService.reloadConfig(); }
+              private void pickPhotos() {
+                  Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                  i.addCategory(Intent.CATEGORY_OPENABLE);
+                  i.setType("image/*");
+                  i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                  startActivityForResult(i, 202);
+              }
+              @Override protected void onActivityResult(int req, int res, Intent d) {
+                  super.onActivityResult(req, res, d);
+                  if (req != 202 || res != RESULT_OK || d == null) return;
+                  List<Uri> uris = new ArrayList<>();
+                  if (d.getClipData() != null) {
+                      for (int i = 0; i < d.getClipData().getItemCount(); i++) uris.add(d.getClipData().getItemAt(i).getUri());
+                  } else if (d.getData() != null) uris.add(d.getData());
+                  File dir = new File(getFilesDir(), "screamers"); if (!dir.exists()) dir.mkdirs();
+                  int ok = 0;
+                  for (int i = 0; i < uris.size(); i++) if (saveImg(uris.get(i), dir, i)) ok++;
+                  Toast.makeText(this, "Добавлено фото: " + ok, Toast.LENGTH_SHORT).show();
+                  updStatus(); syncSvc();
+              }
+              private boolean saveImg(Uri u, File dir, int idx) {
+                  try {
+                      BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
+                      InputStream is = getContentResolver().openInputStream(u); if (is == null) return false;
+                      BitmapFactory.decodeStream(is, null, o); is.close();
+                      int s = 1; while (o.outWidth / s > 1080 || o.outHeight / s > 1080) s *= 2;
+                      o.inJustDecodeBounds = false; o.inSampleSize = s;
+                      InputStream is2 = getContentResolver().openInputStream(u); if (is2 == null) return false;
+                      Bitmap bm = BitmapFactory.decodeStream(is2, null, o); is2.close();
+                      if (bm == null) return false;
+                      File out = new File(dir, "s_" + System.currentTimeMillis() + "_" + idx + ".jpg");
+                      FileOutputStream fos = new FileOutputStream(out);
+                      bm.compress(Bitmap.CompressFormat.JPEG, 84, fos); fos.close(); bm.recycle();
+                      return true;
+                  } catch (Exception e) { return false; }
+              }
+              private int photoCount() {
+                  File dir = new File(getFilesDir(), "screamers");
+                  File[] f = dir.listFiles(); return f == null ? 0 : f.length;
+              }
+              private void clearPhotos() {
+                  File dir = new File(getFilesDir(), "screamers");
+                  File[] f = dir.listFiles(); if (f != null) for (File x : f) x.delete();
+                  syncSvc();
+              }
+              private void testScreamer() {
+                  if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Разреши поверх окон", Toast.LENGTH_SHORT).show(); return; }
+                  if (photoCount() == 0) { Toast.makeText(this, "Сначала добавь фото из галереи", Toast.LENGTH_SHORT).show(); return; }
+                  Intent i = new Intent(this, SnowService.class); i.setAction(SnowService.ACTION_TEST_SCREAMER);
+                  startForegroundService(i); moveTaskToBack(true);
+              }
+              private TextView mkLabel(String tx) {
+                  TextView v = new TextView(this); v.setText(tx); v.setTextColor(Color.parseColor("#E2E8F0"));
+                  v.setTextSize(13); v.setPadding(0, 12, 0, 4); return v;
+              }
+              private SeekBar mkSeek(int max, int prog, java.util.function.IntConsumer cb) {
+                  SeekBar sb = new SeekBar(this); sb.setMax(max); sb.setProgress(prog);
+                  sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      @Override public void onProgressChanged(SeekBar s, int p, boolean u) { cb.accept(p); }
+                      @Override public void onStartTrackingTouch(SeekBar s) {}
+                      @Override public void onStopTrackingTouch(SeekBar s) {}
+                  });
+                  return sb;
+              }
+              private void addSlider(LinearLayout p, String title, int min, int max, int cur, String suf, java.util.function.IntConsumer cb) {
+                  TextView lb = mkLabel(title + ": " + cur + suf); p.addView(lb);
+                  p.addView(mkSeek(max - min, Math.max(0, cur - min), v -> {
+                      int val = min + v; lb.setText(title + ": " + val + suf); cb.accept(val);
+                  }));
+              }
+              private Switch sw(String tx, boolean chk, java.util.function.Consumer<Boolean> cb) {
+                  Switch s = new Switch(this); s.setText(tx); s.setChecked(chk);
+                  s.setTextColor(Color.parseColor("#E2E8F0")); s.setTextSize(13.5f); s.setPadding(0, 14, 0, 8);
+                  s.setOnCheckedChangeListener((b, ch) -> cb.accept(ch)); return s;
+              }
+              private Button btn(String tx, String bg, String fg, View.OnClickListener l) {
+                  Button b = new Button(this); b.setText(tx); b.setAllCaps(false); b.setTextSize(13.5f);
                   b.setBackgroundColor(Color.parseColor(bg)); b.setTextColor(Color.parseColor(fg));
-                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, 0, 0, 22); b.setLayoutParams(lp); b.setPadding(26, 32, 26, 32);
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                  lp.setMargins(0, 0, 0, 16); b.setLayoutParams(lp); b.setPadding(22, 26, 22, 26);
                   b.setOnClickListener(l); return b;
               }
           }
           EOF
-
           cat << 'EOF' > src/com/snowoverlay/app/SnowService.java
           package com.snowoverlay.app;
+          import android.Manifest;
           import android.app.*;
-          import android.content.Intent;
-          import android.content.pm.ServiceInfo;
+          import android.content.*;
+          import android.content.pm.*;
           import android.content.res.Configuration;
           import android.graphics.*;
           import android.graphics.drawable.Icon;
           import android.hardware.*;
+          import android.media.*;
+          import android.net.Uri;
           import android.os.*;
           import android.provider.Settings;
           import android.view.*;
           import android.webkit.*;
           import android.widget.*;
-          import java.util.Locale;
+          import java.io.File;
+          import java.util.*;
 
           public class SnowService extends Service implements SensorEventListener {
               public static final String ACTION_TOGGLE = "com.snowoverlay.app.TOGGLE";
               public static final String ACTION_INTERACTIVE_ON = "com.snowoverlay.app.INTERACTIVE_ON";
               public static final String ACTION_SHAKE = "com.snowoverlay.app.SHAKE";
+              public static final String ACTION_TEST_SCREAMER = "com.snowoverlay.app.TEST_SCREAMER";
               public static final String ACTION_STOP = "com.snowoverlay.app.STOP";
               private static final String CH = "snow_ch";
+              private static volatile SnowService inst;
+
               private WindowManager wm; private WebView wv; private LinearLayout bar;
-              private boolean barOn = false, inter = false;
+              private boolean barOn = false, inter = false, pageReady = false, pendingTest = false;
               private WindowManager.LayoutParams p, bp;
               private NotificationManager nm; private SensorManager sm;
+              private SharedPreferences sp;
               private final Handler hd = new Handler(Looper.getMainLooper());
+              private final Handler scrHd = new Handler(Looper.getMainLooper());
+              private final Random rnd = new Random();
               private long lShk = 0, lTlt = 0;
+              private volatile boolean micRun = false;
+              private Thread micThr;
+              private AudioRecord ar;
               private final Runnable autoOff = () -> { if (inter) setInter(false, "Управление возвращено"); };
+
+              public static void reloadConfig() {
+                  SnowService s = inst;
+                  if (s != null) s.hd.post(s::applyConfig);
+              }
               private void js(String code) { hd.post(() -> { if (wv != null) wv.evaluateJavascript(code, null); }); }
 
               @Override public void onCreate() {
                   super.onCreate();
+                  inst = this;
+                  sp = getSharedPreferences("snow_prefs", MODE_PRIVATE);
                   nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                   nm.createNotificationChannel(new NotificationChannel(CH, "SnowOverlay", NotificationManager.IMPORTANCE_LOW));
-                  if (Build.VERSION.SDK_INT >= 34) startForeground(1, notif(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-                  else startForeground(1, notif());
+                  startFg();
                   if (!Settings.canDrawOverlays(this)) { stopSelf(); return; }
+
                   wm = (WindowManager) getSystemService(WINDOW_SERVICE);
                   wv = new WebView(this); wv.setBackgroundColor(Color.TRANSPARENT); wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
                   wv.setWebChromeClient(new WebChromeClient());
                   wv.setOnTouchListener((v, e) -> { if (inter) rstTimer(); return false; });
                   wv.setWebViewClient(new WebViewClient() {
-                      @Override public void onPageFinished(WebView v, String u) { js("if(window.SnowOverlay)SnowOverlay.setSettingsButtonVisible(" + inter + ");"); }
+                      @Override public void onPageFinished(WebView v, String u) {
+                          pageReady = true;
+                          js("if(window.SnowOverlay)SnowOverlay.setSettingsButtonVisible(" + inter + ");");
+                          if (pendingTest) { pendingTest = false; hd.postDelayed(SnowService.this::fireScreamer, 350); }
+                      }
                   });
-                  WebSettings s = wv.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(true);
+                  WebSettings s = wv.getSettings();
+                  s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+                  s.setAllowFileAccess(true); s.setAllowFileAccessFromFileURLs(true); s.setAllowUniversalAccessFromFileURLs(true);
+
                   int[] sz = scrSize();
                   p = new WindowManager.LayoutParams(sz[0], sz[1], WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flg(), PixelFormat.TRANSLUCENT);
                   p.gravity = Gravity.TOP | Gravity.START;
@@ -321,7 +607,99 @@ jobs:
 
                   sm = (SensorManager) getSystemService(SENSOR_SERVICE);
                   if (sm != null) { Sensor a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER); if (a != null) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_UI); }
+                  applyConfig();
               }
+
+              private void startFg() {
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      int t = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+                      if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                          t |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                      try { startForeground(1, notif(), t); } catch (Exception e) { startForeground(1, notif(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); }
+                  } else startForeground(1, notif());
+              }
+              private void applyConfig() {
+                  rescheduleScreamers();
+                  if (sp.getBoolean("mic_on", true) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startMic();
+                  else stopMic();
+                  if (nm != null) nm.notify(1, notif());
+              }
+              private File[] screamerFiles() {
+                  File dir = new File(getFilesDir(), "screamers");
+                  File[] f = dir.listFiles();
+                  return f == null ? new File[0] : f;
+              }
+              private void rescheduleScreamers() {
+                  scrHd.removeCallbacksAndMessages(null);
+                  if (!sp.getBoolean("scr_on", true)) return;
+                  if (screamerFiles().length == 0) return;
+                  int winMin = Math.max(5, Math.min(30, sp.getInt("scr_win", 5)));
+                  int minC = Math.max(1, sp.getInt("scr_min", 1));
+                  int maxC = Math.max(minC, sp.getInt("scr_max", 3));
+                  int cnt = minC + rnd.nextInt(maxC - minC + 1);
+                  long winMs = winMin * 60_000L;
+                  long[] times = new long[cnt];
+                  for (int i = 0; i < cnt; i++) times[i] = 3000L + (long)(rnd.nextDouble() * (winMs - 6000L));
+                  Arrays.sort(times);
+                  for (int i = 1; i < cnt; i++) if (times[i] - times[i - 1] < 3500L) times[i] = Math.min(winMs - 2000L, times[i - 1] + 3500L);
+                  for (long t : times) scrHd.postDelayed(this::fireScreamer, t);
+                  scrHd.postDelayed(this::rescheduleScreamers, winMs);
+              }
+              private void fireScreamer() {
+                  File[] fs = screamerFiles();
+                  if (fs.length == 0) return;
+                  File f = fs[rnd.nextInt(fs.length)];
+                  String url = Uri.fromFile(f).toString().replace("'", "\\'");
+                  js("if(window.SnowOverlay)SnowOverlay.screamer('" + url + "');");
+              }
+
+              private void startMic() {
+                  if (micRun) return;
+                  startFg();
+                  micRun = true;
+                  micThr = new Thread(() -> {
+                      int sr = 16000;
+                      int mb = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                      if (mb <= 0) mb = 2048;
+                      AudioRecord rec = null;
+                      try {
+                          rec = new AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(mb, 2048));
+                          if (rec.getState() != AudioRecord.STATE_INITIALIZED) { micRun = false; return; }
+                          ar = rec; rec.startRecording();
+                          short[] buf = new short[1024]; long lastB = 0;
+                          while (micRun) {
+                              int n = rec.read(buf, 0, buf.length); if (n <= 0) continue;
+                              double sum = 0; int zc = 0;
+                              for (int i = 0; i < n; i++) {
+                                  short s = buf[i]; sum += (double) s * s;
+                                  if (i > 0 && ((buf[i - 1] >= 0 && s < 0) || (buf[i - 1] < 0 && s >= 0))) zc++;
+                              }
+                              double rms = Math.sqrt(sum / n), zcr = (double) zc / n;
+                              int sens = sp.getInt("mic_sens", 6);
+                              double thr = Math.max(420, 3200 - sens * 260);
+                              boolean blow = (rms > thr && zcr > 0.095) || (rms > thr * 1.9);
+                              long now = System.currentTimeMillis();
+                              if (blow && now - lastB > 75) {
+                                  lastB = now;
+                                  float pwr = (float) Math.min(3.2, Math.max(0.75, rms / thr));
+                                  js("if(window.SnowOverlay)SnowOverlay.micBlow(" + String.format(Locale.US, "%.2f", pwr) + ");");
+                              }
+                          }
+                      } catch (Throwable ignored) {
+                      } finally {
+                          if (rec != null) { try { rec.stop(); } catch (Throwable ignored) {} try { rec.release(); } catch (Throwable ignored) {} }
+                          if (ar == rec) ar = null;
+                          micRun = false;
+                      }
+                  });
+                  micThr.start();
+              }
+              private void stopMic() {
+                  micRun = false;
+                  AudioRecord rec = ar;
+                  if (rec != null) { try { rec.stop(); } catch (Throwable ignored) {} }
+              }
+
               private int[] scrSize() {
                   if (Build.VERSION.SDK_INT >= 30 && wm != null) { Rect b = wm.getCurrentWindowMetrics().getBounds(); return new int[]{b.width(), b.height()}; }
                   return new int[]{-1, -1};
@@ -354,6 +732,10 @@ jobs:
                       String a = i.getAction();
                       if (ACTION_STOP.equals(a)) { stopSelf(); return START_NOT_STICKY; }
                       if (ACTION_SHAKE.equals(a)) js("if(window.SnowOverlay)SnowOverlay.shake();");
+                      else if (ACTION_TEST_SCREAMER.equals(a)) {
+                          if (pageReady) hd.postDelayed(this::fireScreamer, 500);
+                          else pendingTest = true;
+                      }
                       else if (ACTION_INTERACTIVE_ON.equals(a)) setInter(true, "Жми ⚙ внизу. Выход — красная кнопка сверху.");
                       else if (ACTION_TOGGLE.equals(a)) setInter(!inter, null);
                   }
@@ -372,15 +754,16 @@ jobs:
               }
               private Notification notif() {
                   Icon ic = Icon.createWithResource(this, R.drawable.ic_snow);
+                  String sub = inter ? "Настройка (выход сверху)" : ("Сдув: " + (micRun ? "микрофон ВКЛ" : "тряска") + " • скримеры: " + (sp.getBoolean("scr_on", true) ? "ВКЛ" : "ВЫКЛ"));
                   return new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_snow)
-                      .setContentTitle("SnowOverlay 2.2").setContentText(inter ? "Настройка (выход сверху)" : "Тонкий слой • встряхни чтобы сдуть")
-                      .setOngoing(true)
+                      .setContentTitle("SnowOverlay 2.3").setContentText(sub).setOngoing(true)
                       .addAction(new Notification.Action.Builder(ic, inter ? "Сквозь" : "Настройки", pi(1, ACTION_TOGGLE)).build())
                       .addAction(new Notification.Action.Builder(ic, "Сдуть", pi(3, ACTION_SHAKE)).build())
                       .addAction(new Notification.Action.Builder(ic, "Стоп", pi(2, ACTION_STOP)).build()).build();
               }
               @Override public void onDestroy() {
-                  hd.removeCallbacksAndMessages(null);
+                  inst = null; stopMic();
+                  hd.removeCallbacksAndMessages(null); scrHd.removeCallbacksAndMessages(null);
                   if (sm != null) try { sm.unregisterListener(this); } catch (Exception ignored) {}
                   if (barOn && wm != null) { try { wm.removeView(bar); } catch (Exception ignored) {} barOn = false; }
                   if (wv != null && wm != null) { try { wm.removeView(wv); wv.destroy(); } catch (Exception ignored) {} wv = null; }
