@@ -20,14 +20,12 @@ jobs:
       - name: Build APK
         run: |
           set -e
-          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          BT=$(ls -d "$SDK/build-tools/"* 2>/dev/null | sort -V | tail -n 1)
-          PLAT=$(ls -d "$SDK/platforms/android-"* 2>/dev/null \vert{} grep -E 'android-[0-9]+$' | sort -V | tail -n 1)
-          if [ -z "$BT" ] \vert{}\vert{} [ -z "$PLAT" ]; then
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
-            BT="$SDK/build-tools/34.0.0"
-            PLAT="$SDK/platforms/android-34"
-          fi
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" >/dev/null || true
+          BT="$SDK/build-tools/34.0.0"
+          PLAT="$SDK/platforms/android-34/android.jar"
+          [ -d "$BT" ] || BT=$(ls -d "$SDK/build-tools/"* 2>/dev/null | sort -V | tail -n 1)
+          [ -f "$PLAT" ] || PLAT="$(ls -d "$SDK/platforms/android-"[0-9]* 2>/dev/null | sort -V | tail -n 1)/android.jar"
 
           mkdir -p app/assets app/res/values app/res/drawable app/src/com/snowoverlay/app app/build/gen app/build/classes app/build/dex
           cd app
