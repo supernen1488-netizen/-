@@ -59,120 +59,102 @@ jobs:
           <button id="fab">⚙</button>
           <div id="bg"></div>
           <div id="drw">
-            <div class="hd"><b>Настройки снега 2.1</b><button id="bx">&times;</button></div>
-            <div class="row"><div class="lb"><span>Количество</span><span id="vC"></span></div><input type="range" id="oC" min="400" max="3000" step="100"></div>
-            <div class="row"><div class="lb"><span>Размер</span><span id="vS"></span></div><input type="range" id="oS" min="0.8" max="2.4" step="0.1"></div>
-            <div class="row"><div class="lb"><span>Скорость</span><span id="vSp"></span></div><input type="range" id="oSp" min="0.4" max="2.4" step="0.1"></div>
-            <div class="row"><div class="lb"><span>Ветер</span><span id="vW"></span></div><input type="range" id="oW" min="-3" max="3" step="0.1"></div>
+            <div class="hd"><b>Настройки снега 2.2</b><button id="bx">&times;</button></div>
+            <div class="row"><div class="lb"><span>Количество</span><span id="vC"></span></div><input type="range" id="oC" min="400" max="2600" step="100"></div>
+            <div class="row"><div class="lb"><span>Размер</span><span id="vS"></span></div><input type="range" id="oS" min="0.8" max="2.2" step="0.1"></div>
+            <div class="row"><div class="lb"><span>Скорость</span><span id="vSp"></span></div><input type="range" id="oSp" min="0.5" max="2.2" step="0.1"></div>
+            <div class="row"><div class="lb"><span>Толщина слоя</span><span id="vP"></span></div><input type="range" id="oP" min="3" max="18" step="1"></div>
             <div class="row"><div class="lb"><span>Отступ снизу</span><span id="vF"></span></div><input type="range" id="oF" min="0" max="80" step="2"></div>
             <div class="tg">
-              <label><span>Сдув при скролле</span><input type="checkbox" id="oSb"></label>
-              <label><span>Иконки раб. стола</span><input type="checkbox" id="oA"></label>
+              <label><span>Авто-таяние</span><input type="checkbox" id="oM"></label>
+              <label><span>Встряхивание</span><input type="checkbox" id="oSh"></label>
               <label><span>Порывы ветра</span><input type="checkbox" id="oG"></label>
-              <label><span>Наклон телефона</span><input type="checkbox" id="oTl"></label>
+              <label><span>Наклон</span><input type="checkbox" id="oTl"></label>
             </div>
-            <div class="ac"><button id="bSh">Сдуть всё</button><button id="bCl" class="red">Очистить</button></div>
+            <div class="ac"><button id="bSh">Сдуть сейчас</button><button id="bCl" class="red">Очистить</button></div>
           </div>
           <script>
           (()=>{
           const g=id=>document.getElementById(id),cv=g('c'),ctx=cv.getContext('2d',{alpha:true}),pc=document.createElement('canvas'),px=pc.getContext('2d');
-          const K='snow_cfg_21';
-          const cfg={count:1800,size:1.2,speed:1.1,wind:0,floor:10,auto:true,scrollBlow:true,gust:true,tilt:true};
+          const K='snow_cfg_22';
+          const cfg={count:1500,size:1.15,speed:1.05,pile:7,floor:14,melt:true,shake:true,gust:true,tilt:true};
           try{Object.assign(cfg,JSON.parse(localStorage.getItem(K)||'{}'))}catch(_){}
           const sv=()=>{try{localStorage.setItem(K,JSON.stringify(cfg))}catch(_){}};
-          let W=0,H=0,dpr=1,cs=2,gw=0,gh=0,fgy=0,solid=new Uint8Array(0),snow=new Uint8Array(0),img=null,buf=null,open=false,autoC=[];
-          const pk=(r,gr,b,a)=>((a<<24)|(b<<16)|(gr<<8)|r)>>>0,C1=pk(255,255,255,252),C2=pk(228,243,255,240),C3=pk(194,222,248,232);
-          const MS=3000,sx=new Float32Array(MS),sy=new Float32Array(MS),svx=new Float32Array(MS),svy=new Float32Array(MS),sr=new Float32Array(MS),sa=new Float32Array(MS),sp=new Float32Array(MS),sl=new Uint8Array(MS);
-          const MB=3200,bx=new Float32Array(MB),by=new Float32Array(MB),bvx=new Float32Array(MB),bvy=new Float32Array(MB),bl=new Float32Array(MB);
-          let bh=0,tw=0,gvx=0,gvy=0,fc=0,tm=0;const ptr=new Map();
-          const spw=(i,ry)=>{const f=Math.random()<.86;sl[i]=f?1:0;sx[i]=Math.random()*W;sy[i]=ry?Math.random()*H:-Math.random()*40-2;svy[i]=f?.85+Math.random()*1.05:.4+Math.random()*.45;svx[i]=(Math.random()-.5)*.35;sr[i]=f?.65+Math.random()*.65:.45+Math.random()*.35;sa[i]=f?.68+Math.random()*.32:.28+Math.random()*.25;sp[i]=Math.random()*6.28};
+          let W=0,H=0,dpr=1,cs=2,gw=0,gh=0,fgy=0,snow=new Uint8Array(0),img=null,buf=null,open=false;
+          const pk=(r,gr,b,a)=>((a<<24)|(b<<16)|(gr<<8)|r)>>>0,C1=pk(255,255,255,245),C2=pk(220,240,255,225);
+          const MS=2600,sx=new Float32Array(MS),sy=new Float32Array(MS),svx=new Float32Array(MS),svy=new Float32Array(MS),sr=new Float32Array(MS),sa=new Float32Array(MS),sp=new Float32Array(MS);
+          const MB=2200,bx=new Float32Array(MB),by=new Float32Array(MB),bvx=new Float32Array(MB),bvy=new Float32Array(MB),bl=new Float32Array(MB);
+          let bh=0,tw=0,fc=0,tm=0;const ptr=new Map();
+          const spw=(i,ry)=>{sx[i]=Math.random()*W;sy[i]=ry?Math.random()*H:-Math.random()*40-2;svy[i]=.75+Math.random()*.9;svx[i]=(Math.random()-.5)*.3;sr[i]=.6+Math.random()*.6;sa[i]=.65+Math.random()*.35;sp[i]=Math.random()*6.28};
           const blw=(x,y,vx,vy)=>{const i=bh;bh=(bh+1)%MB;bx[i]=x;by[i]=y;bvx[i]=vx;bvy[i]=vy;bl[i]=1};
-          function reb(){
-            solid.fill(0);
-            if(!cfg.auto||!autoC.length)return;
-            for(const o of autoC){
-              const x0=Math.max(0,Math.floor(o.nx*W/cs)),x1=Math.min(gw-1,Math.ceil((o.nx+o.nw)*W/cs));
-              const y0=Math.max(0,Math.floor(o.ny*H/cs)),y1=Math.min(fgy-1,y0+1);
-              for(let y=y0;y<=y1;y++){const rw=y*gw;for(let x=x0;x<=x1;x++)solid[rw+x]=1}
-            }
-          }
-          function updF(){fgy=Math.max(10,gh-1-Math.round(cfg.floor/cs));for(let y=fgy+1;y<gh;y++)snow.fill(0,y*gw,(y+1)*gw)}
+          function updF(){fgy=Math.max(12,gh-1-Math.round(cfg.floor/cs));for(let y=fgy+1;y<gh;y++)snow.fill(0,y*gw,(y+1)*gw)}
           function rsz(){
             W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
             cv.width=Math.floor(W*dpr);cv.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
             gw=Math.ceil(W/cs);gh=Math.ceil(H/cs);pc.width=gw;pc.height=gh;
             img=px.createImageData(gw,gh);buf=new Uint32Array(img.data.buffer);
-            solid=new Uint8Array(gw*gh);snow=new Uint8Array(gw*gh);
-            updF();reb();for(let i=0;i<MS;i++)spw(i,true);
+            snow=new Uint8Array(gw*gh);updF();for(let i=0;i<MS;i++)spw(i,true);
           }
-          const ok=(x,y)=>{if(x<0||x>=gw||y<0||y>fgy)return false;const i=y*gw+x;if(solid[i]||snow[i])return false;return y===fgy||solid[i+gw]||snow[i+gw]};
-          const dep=(x,y)=>{const gx=Math.floor(x/cs),gy=Math.min(fgy,Math.floor(y/cs));if(ok(gx,gy)){snow[gy*gw+gx]=1;return true}if(gy>0&&ok(gx,gy-1)){snow[(gy-1)*gw+gx]=1;return true}return false};
-          function blow(x,y,vx,vy,R=62){
+          function colHeight(x){
+            let h=0;
+            for(let y=fgy;y>=0;y--){if(snow[y*gw+x])h++;else break}
+            return h;
+          }
+          function dep(x,y){
+            const gx=Math.max(0,Math.min(gw-1,Math.floor(x/cs)));
+            if(colHeight(gx)>=cfg.pile)return false;
+            const gy=Math.max(fgy-cfg.pile,Math.min(fgy,Math.floor(y/cs)));
+            if(!snow[gy*gw+gx]){snow[gy*gw+gx]=1;return true}
+            if(gy>fgy-cfg.pile&&!snow[(gy-1)*gw+gx]){snow[(gy-1)*gw+gx]=1;return true}
+            return false;
+          }
+          function blow(x,y,vx,vy,R=64){
             const R2=R*R,x0=Math.max(0,Math.floor((x-R)/cs)),x1=Math.min(gw-1,Math.ceil((x+R)/cs)),y0=Math.max(0,Math.floor((y-R)/cs)),y1=Math.min(fgy,Math.ceil((y+R)/cs));
-            for(let gy=y0;gy<=y1;gy++){const dy=gy*cs+1-y,rw=gy*gw;for(let gx=x0;gx<=x1;gx++){const i=rw+gx;if(!snow[i])continue;const dx=gx*cs+1-x,d2=dx*dx+dy*dy;if(d2>R2)continue;const d=Math.sqrt(d2)||1,fo=1-d/R;snow[i]=0;const rd=(2.6+Math.random()*2.2)*fo*1.6;blw(gx*cs,gy*cs,Math.max(-14,Math.min(14,vx*.5+dx/d*rd)),Math.max(-14,Math.min(12,vy*.5+dy/d*rd-1.8)))}}
+            for(let gy=y0;gy<=y1;gy++){const dy=gy*cs+1-y,rw=gy*gw;for(let gx=x0;gx<=x1;gx++){const i=rw+gx;if(!snow[i])continue;const dx=gx*cs+1-x,d2=dx*dx+dy*dy;if(d2>R2)continue;const d=Math.sqrt(d2)||1,fo=1-d/R;snow[i]=0;blw(gx*cs,gy*cs,Math.max(-14,Math.min(14,vx*.45+dx/d*fo*4.5)),Math.max(-14,Math.min(10,vy*.45+dy/d*fo*4.5-2)))}}
           }
-          function gust(vx,vy){
-            if(!cfg.scrollBlow)return;
-            gvx=Math.max(-12,Math.min(12,gvx+vx*.65));gvy=Math.max(-8,Math.min(5,gvy+vy*.55));
-            for(let y=0;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){const i=rw+x;if(snow[i]&&Math.random()<.35){snow[i]=0;blw(x*cs,y*cs,vx*.7+(Math.random()-.5)*3.5,vy*.55-1.5-Math.random()*2.5)}}}
+          function shk(){
+            if(!cfg.shake)return;
+            for(let y=0;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){const i=rw+x;if(snow[i]&&Math.random()<.85){snow[i]=0;if(Math.random()<.45)blw(x*cs,y*cs,(Math.random()-.5)*10,-3-Math.random()*5)}}}
           }
-          function puff(nx,ny){if(cfg.scrollBlow)blow(nx*W,ny*H,(Math.random()-.5)*6,-5,74)}
-          function shk(){for(let y=0;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){const i=rw+x;if(snow[i]){snow[i]=0;if(Math.random()<.6)blw(x*cs,y*cs,(Math.random()-.5)*9,-2.5-Math.random()*5)}}}}
           function clr(){snow.fill(0);bl.fill(0)}
-          function step(cw){
-            const fl=(fc&1)===0;
-            for(let y=fgy-1;y>=0;y--){const rw=y*gw,nr=rw+gw,nnr=nr+gw;for(let k=0;k<gw;k++){
-              const x=fl?k:gw-1-k,i=rw+x;if(!snow[i])continue;
-              if(!solid[nr+x]&&!snow[nr+x]){
-                snow[i]=0;
-                if(y+2<=fgy&&!solid[nnr+x]&&!snow[nnr+x])blw(x*cs,y*cs,cw*.4+(Math.random()-.5)*1.4,.7+Math.random()*.8);
-                else snow[nr+x]=1;
-                continue;
+          function meltStep(){
+            if(!cfg.melt||(fc%6)!==0)return;
+            const topMin=Math.max(0,fgy-cfg.pile);
+            for(let x=0;x<gw;x++){
+              if(Math.random()>.05)continue;
+              for(let y=topMin;y<=fgy;y++){
+                const i=y*gw+x;
+                if(snow[i]){snow[i]=0;break}
               }
-              const d1=((x+y+fc)&1)?1:-1,x1=x+d1,x2=x-d1;
-              const f1=x1>=0&&x1<gw&&!solid[nr+x1]&&!snow[nr+x1]&&!solid[rw+x1];
-              const f2=x2>=0&&x2<gw&&!solid[nr+x2]&&!snow[nr+x2]&&!solid[rw+x2];
-              if(f1&&f2){if(Math.random()<.45){snow[i]=0;snow[nr+x1]=1}}
-              else if(f1&&Math.random()<.25){snow[i]=0;snow[nr+x1]=1}
-              else if(f2&&Math.random()<.25){snow[i]=0;snow[nr+x2]=1}
-            }}
+            }
           }
           let lt=performance.now();
           function loop(ts){
             requestAnimationFrame(loop);
             const dt=Math.min(34,ts-lt)/16.67;lt=ts;tm+=dt*.016;fc++;
-            gvx*=Math.pow(.9,dt);gvy*=Math.pow(.9,dt);
-            const cw=cfg.wind+(cfg.gust?Math.sin(tm*.65)*.35+Math.sin(tm*1.7)*.2:0)+(cfg.tilt?tw:0)+gvx;
-            step(cw);ctx.clearRect(0,0,W,H);
-            buf.fill(0);const lim=(fgy+1)*gw;
-            for(let i=0;i<lim;i++){if(!snow[i])continue;buf[i]=i<gw||!snow[i-gw]?C1:i<gw*3||!snow[i-gw*3]?C2:C3}
+            meltStep();
+            const cw=(cfg.gust?Math.sin(tm*.65)*.35+Math.sin(tm*1.7)*.2:0)+(cfg.tilt?tw:0);
+            ctx.clearRect(0,0,W,H);
+            buf.fill(0);
+            const topMin=Math.max(0,fgy-cfg.pile);
+            for(let y=topMin;y<=fgy;y++){const rw=y*gw;for(let x=0;x<gw;x++){if(snow[rw+x])buf[rw+x]=y===topMin?C1:C2}}
             px.putImageData(img,0,0);ctx.drawImage(pc,0,0,W,H);
             const fp=fgy*cs;ctx.fillStyle='#fff';
             for(let i=0;i<cfg.count;i++){
-              const fr=sl[i]===1,tvx=cw*(fr?1:.45)+Math.sin(tm*2.1+sp[i])*(fr?.35:.15),tvy=Math.max(-4,(fr?1+(i%7)*.13:.5+(i%5)*.08)*cfg.speed+gvy*(fr?.5:.2));
+              const tvx=cw+Math.sin(tm*2.1+sp[i])*.3,tvy=(.9+(i%7)*.12)*cfg.speed;
               svx[i]+=(tvx-svx[i])*.07*dt;svy[i]+=(tvy-svy[i])*.07*dt;
-              const ox=sx[i],oy=sy[i],nx=ox+svx[i]*dt,ny=oy+svy[i]*dt;let st=false;
-              if(fr&&svy[i]>0&&ny>=0&&ny<=fp+2&&nx>=0&&nx<W){
-                const gx=Math.floor(nx/cs),gy=Math.floor(ny/cs);
-                if(gx>=0&&gx<gw&&gy>=0&&gy<=fgy&&(solid[gy*gw+gx]||snow[gy*gw+gx])&&dep(ox,oy))st=true;
-                if(!st&&ny>=fp&&dep(nx,fp))st=true;
-              }
-              if(st){spw(i,false);continue}
-              sx[i]=nx<0?nx+W:nx>=W?nx-W:nx;sy[i]=ny;if(ny>H+8||ny<-60)spw(i,false);
-              const sz=Math.max(1,sr[i]*cfg.size*1.4);ctx.globalAlpha=sa[i];ctx.fillRect(sx[i],sy[i],sz,sz);
+              const ox=sx[i],oy=sy[i],nx=ox+svx[i]*dt,ny=oy+svy[i]*dt;
+              if(ny>=fp-cfg.pile*cs&&ny<=fp+2&&nx>=0&&nx<W&&ny>=fp&&dep(nx,fp)){spw(i,false);continue}
+              sx[i]=nx<0?nx+W:nx>=W?nx-W:nx;sy[i]=ny;if(ny>H+8)spw(i,false);
+              const sz=Math.max(1,sr[i]*cfg.size*1.35);ctx.globalAlpha=sa[i];ctx.fillRect(sx[i],sy[i],sz,sz);
             }
             ctx.fillStyle='#eaf7ff';
             for(let i=0;i<MB;i++){
               if(bl[i]<=0)continue;
-              bvx[i]=bvx[i]*Math.pow(.955,dt)+cw*.05*dt;bvy[i]=bvy[i]*Math.pow(.97,dt)+.16*cfg.speed*dt;
-              const ox=bx[i],oy=by[i],nx=ox+bvx[i]*dt,ny=oy+bvy[i]*dt;bl[i]-=.005*dt;
-              if(bvy[i]>.35&&bl[i]<.92){
-                const gx=Math.floor(nx/cs),gy=Math.floor(ny/cs);
-                if(gx>=0&&gx<gw&&gy>=0&&gy<=fgy&&(solid[gy*gw+gx]||snow[gy*gw+gx])&&dep(ox,oy)){bl[i]=0;continue}
-                if(ny>=fp){dep(nx,fp);bl[i]=0;continue}
-              }
+              bvx[i]=bvx[i]*Math.pow(.95,dt)+cw*.04*dt;bvy[i]=bvy[i]*Math.pow(.97,dt)+.15*cfg.speed*dt;
+              const nx=bx[i]+bvx[i]*dt,ny=by[i]+bvy[i]*dt;bl[i]-=.008*dt;
               if(nx<-20||nx>W+20||ny>H+20||ny<-80){bl[i]=0;continue}
-              bx[i]=nx;by[i]=ny;ctx.globalAlpha=Math.min(.95,bl[i]*1.4);ctx.fillRect(nx,ny,cfg.size*1.3,cfg.size*1.3);
+              bx[i]=nx;by[i]=ny;ctx.globalAlpha=Math.min(.9,bl[i]*1.2);ctx.fillRect(nx,ny,cfg.size*1.2,cfg.size*1.2);
             }
             ctx.globalAlpha=1;
           }
@@ -183,12 +165,11 @@ jobs:
           const tog=o=>{open=o;g('drw').classList.toggle('on',o);g('bg').classList.toggle('on',o)};
           g('fab').onclick=()=>tog(true);g('bx').onclick=()=>tog(false);g('bg').onclick=()=>tog(false);
           const bnd=(id,vi,k,fm,fn)=>{const e=g(id),v=g(vi);e.value=cfg[k];v.textContent=fm(cfg[k]);e.oninput=()=>{cfg[k]=parseFloat(e.value);v.textContent=fm(cfg[k]);sv();if(fn)fn()}};
-          bnd('oC','vC','count',v=>Math.round(v));bnd('oS','vS','size',v=>v.toFixed(1)+'px');bnd('oSp','vSp','speed',v=>v.toFixed(1)+'x');bnd('oW','vW','wind',v=>(v>0?'+':'')+v.toFixed(1));
-          bnd('oF','vF','floor',v=>Math.round(v)+'px',()=>{updF();reb()});
-          const chk=(id,k,fn)=>{const e=g(id);e.checked=!!cfg[k];e.onchange=()=>{cfg[k]=e.checked;sv();if(fn)fn()}};
-          chk('oSb','scrollBlow');chk('oA','auto',reb);chk('oG','gust');chk('oTl','tilt');
+          bnd('oC','vC','count',v=>Math.round(v));bnd('oS','vS','size',v=>v.toFixed(1)+'px');bnd('oSp','vSp','speed',v=>v.toFixed(1)+'x');bnd('oP','vP','pile',v=>Math.round(v)+'px');bnd('oF','vF','floor',v=>Math.round(v)+'px',updF);
+          const chk=(id,k)=>{const e=g(id);e.checked=!!cfg[k];e.onchange=()=>{cfg[k]=e.checked;sv()}};
+          chk('oM','melt');chk('oSh','shake');chk('oG','gust');chk('oTl','tilt');
           g('bSh').onclick=shk;g('bCl').onclick=clr;
-          window.SnowOverlay={setAutoColliders:l=>{autoC=Array.isArray(l)?l:[];reb()},setSettingsButtonVisible:v=>{g('fab').style.display=v?'grid':'none'},closeDrawer:()=>tog(false),setTilt:v=>{tw=v},gust,puff,shake:shk,clear:clr};
+          window.SnowOverlay={setSettingsButtonVisible:v=>{g('fab').style.display=v?'grid':'none'},closeDrawer:()=>tog(false),setTilt:v=>{tw=v},shake:shk,clear:clr};
           addEventListener('resize',rsz);rsz();requestAnimationFrame(loop);
           })();
           </script></body></html>
@@ -197,7 +178,7 @@ jobs:
           cat << 'EOF' > AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-              package="com.snowoverlay.app" android:versionCode="3" android:versionName="2.1">
+              package="com.snowoverlay.app" android:versionCode="4" android:versionName="2.2">
               <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
               <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -205,7 +186,8 @@ jobs:
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <application android:label="@string/app_name" android:icon="@drawable/ic_snow"
                   android:hardwareAccelerated="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:showWhenLocked="true" android:turnScreenOn="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
@@ -214,31 +196,13 @@ jobs:
                   <service android:name=".SnowService" android:exported="false" android:foregroundServiceType="specialUse">
                       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Snow overlay" />
                   </service>
-                  <service android:name=".SnowAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
-                      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
-                      <meta-data android:name="android.accessibilityservice" android:resource="@xml/acc_cfg" />
-                  </service>
               </application>
           </manifest>
           EOF
 
           cat << 'EOF' > res/values/strings.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">SnowOverlay</string>
-              <string name="acc_desc">Сдувает снег при прокрутке и находит иконки только на рабочем столе.</string>
-          </resources>
-          EOF
-
-          cat << 'EOF' > res/xml/acc_cfg.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled|typeViewClicked"
-              android:accessibilityFeedbackType="feedbackGeneric"
-              android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
-              android:canRetrieveWindowContent="true"
-              android:notificationTimeout="80"
-              android:description="@string/acc_desc" />
+          <resources><string name="app_name">SnowOverlay</string></resources>
           EOF
 
           cat << 'EOF' > res/drawable/ic_snow.xml
@@ -247,7 +211,7 @@ jobs:
               <path android:strokeColor="#00E5FF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M12,2L12,22M2,12L22,12M4.9,4.9L19.1,19.1M19.1,4.9L4.9,19.1" />
           </vector>
           EOF
-          cat << 'EOF' > src/com/snowoverlay/app/MainActivity.java
+                    cat << 'EOF' > src/com/snowoverlay/app/MainActivity.java
           package com.snowoverlay.app;
           import android.Manifest;
           import android.app.Activity;
@@ -255,72 +219,42 @@ jobs:
           import android.content.pm.PackageManager;
           import android.graphics.Color;
           import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
+          import android.os.*;
           import android.provider.Settings;
           import android.view.Gravity;
           import android.widget.*;
 
           public class MainActivity extends Activity {
               private TextView st;
-              @Override
-              protected void onCreate(Bundle b) {
+              @Override protected void onCreate(Bundle b) {
                   super.onCreate(b);
                   if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                       requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
-                  ScrollView sc = new ScrollView(this);
-                  sc.setBackgroundColor(Color.BLACK);
-                  LinearLayout r = new LinearLayout(this);
-                  r.setOrientation(LinearLayout.VERTICAL);
-                  r.setGravity(Gravity.CENTER_HORIZONTAL);
-                  r.setPadding(52, 88, 52, 52);
-
-                  TextView t = new TextView(this);
-                  t.setText("SnowOverlay 2.1");
-                  t.setTextColor(Color.parseColor("#00E5FF"));
-                  t.setTextSize(25); t.setGravity(Gravity.CENTER);
-                  r.addView(t);
-
-                  st = new TextView(this);
-                  st.setTextColor(Color.parseColor("#A0AEC0"));
-                  st.setTextSize(13.5f); st.setPadding(0, 18, 0, 34); st.setGravity(Gravity.CENTER);
-                  r.addView(st);
-
-                  r.addView(btn("1. Разрешить поверх окон", "#141C27", "#FFFFFF", v -> perm()));
-                  r.addView(btn("2. Авто-сдув при скролле и иконки", "#141C27", "#00E5FF", v -> {
-                      Toast.makeText(this, "Скачанные приложения -> SnowOverlay", Toast.LENGTH_LONG).show();
-                      startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                  }));
-                  r.addView(btn("3. Запустить снег", "#00E5FF", "#000000", v -> {
-                      if (!Settings.canDrawOverlays(this)) { perm(); return; }
+                  ScrollView sc = new ScrollView(this); sc.setBackgroundColor(Color.BLACK);
+                  LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.VERTICAL); r.setGravity(Gravity.CENTER_HORIZONTAL); r.setPadding(52, 88, 52, 52);
+                  TextView t = new TextView(this); t.setText("SnowOverlay 2.2"); t.setTextColor(Color.parseColor("#00E5FF")); t.setTextSize(25); t.setGravity(Gravity.CENTER); r.addView(t);
+                  st = new TextView(this); st.setTextColor(Color.parseColor("#A0AEC0")); st.setTextSize(13.5f); st.setPadding(0, 18, 0, 34); st.setGravity(Gravity.CENTER); r.addView(st);
+                  r.addView(btn("1. Разрешить поверх окон", "#141C27", "#FFFFFF", v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
+                  r.addView(btn("2. Запустить снег", "#00E5FF", "#000000", v -> {
+                      if (!Settings.canDrawOverlays(this)) return;
                       startForegroundService(new Intent(this, SnowService.class));
                       moveTaskToBack(true);
                   }));
-                  r.addView(btn("Настройки снега", "#1A2230", "#7CEEFF", v -> {
-                      if (!Settings.canDrawOverlays(this)) { perm(); return; }
-                      Intent i = new Intent(this, SnowService.class);
-                      i.setAction(SnowService.ACTION_INTERACTIVE_ON);
-                      startForegroundService(i);
-                      moveTaskToBack(true);
+                  r.addView(btn("Настройки / Сдуть", "#1A2230", "#7CEEFF", v -> {
+                      if (!Settings.canDrawOverlays(this)) return;
+                      Intent i = new Intent(this, SnowService.class); i.setAction(SnowService.ACTION_INTERACTIVE_ON);
+                      startForegroundService(i); moveTaskToBack(true);
                   }));
                   r.addView(btn("Остановить снег", "#2B111E", "#FF5C8A", v -> stopService(new Intent(this, SnowService.class))));
                   sc.addView(r); setContentView(sc);
               }
-              @Override protected void onResume() {
-                  super.onResume();
-                  String en = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-                  boolean acc = en != null && en.contains(getPackageName());
-                  st.setText("Поверх окон: " + (Settings.canDrawOverlays(this) ? "ВКЛ" : "ВЫКЛ") + "\nАвто-сдув и иконки: " + (acc ? "ВКЛ" : "ВЫКЛ"));
-              }
+              @Override protected void onResume() { super.onResume(); st.setText("Поверх окон: " + (Settings.canDrawOverlays(this) ? "ВКЛ" : "ВЫКЛ")); }
               private Button btn(String tx, String bg, String fg, android.view.View.OnClickListener l) {
-                  Button b = new Button(this);
-                  b.setText(tx); b.setAllCaps(false); b.setTextSize(14.5f);
+                  Button b = new Button(this); b.setText(tx); b.setAllCaps(false); b.setTextSize(14.5f);
                   b.setBackgroundColor(Color.parseColor(bg)); b.setTextColor(Color.parseColor(fg));
-                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                  lp.setMargins(0, 0, 0, 22); b.setLayoutParams(lp); b.setPadding(26, 32, 26, 32);
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.setMargins(0, 0, 0, 22); b.setLayoutParams(lp); b.setPadding(26, 32, 26, 32);
                   b.setOnClickListener(l); return b;
               }
-              private void perm() { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
           }
           EOF
 
@@ -346,84 +280,48 @@ jobs:
               public static final String ACTION_SHAKE = "com.snowoverlay.app.SHAKE";
               public static final String ACTION_STOP = "com.snowoverlay.app.STOP";
               private static final String CH = "snow_ch";
-              private static volatile SnowService inst;
-              private static volatile String lastJson = "[]";
-
-              private WindowManager wm;
-              private WebView wv;
-              private LinearLayout bar;
+              private WindowManager wm; private WebView wv; private LinearLayout bar;
               private boolean barOn = false, inter = false;
               private WindowManager.LayoutParams p, bp;
-              private NotificationManager nm;
-              private SensorManager sm;
+              private NotificationManager nm; private SensorManager sm;
               private final Handler hd = new Handler(Looper.getMainLooper());
               private long lShk = 0, lTlt = 0;
               private final Runnable autoOff = () -> { if (inter) setInter(false, "Управление возвращено"); };
-
-              public static void updateAutoColliders(String j) {
-                  lastJson = (j == null || j.isEmpty()) ? "[]" : j;
-                  SnowService s = inst;
-                  if (s != null) s.js("if(window.SnowOverlay)SnowOverlay.setAutoColliders(" + lastJson + ");");
-              }
-              public static void onScrollGust(float vx, float vy) {
-                  SnowService s = inst;
-                  if (s != null) s.js("if(window.SnowOverlay)SnowOverlay.gust(" + String.format(Locale.US, "%.2f,%.2f", vx, vy) + ");");
-              }
-              public static void onTapPuff(float nx, float ny) {
-                  SnowService s = inst;
-                  if (s != null) s.js("if(window.SnowOverlay)SnowOverlay.puff(" + String.format(Locale.US, "%.4f,%.4f", nx, ny) + ");");
-              }
               private void js(String code) { hd.post(() -> { if (wv != null) wv.evaluateJavascript(code, null); }); }
 
               @Override public void onCreate() {
                   super.onCreate();
-                  inst = this;
                   nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                   nm.createNotificationChannel(new NotificationChannel(CH, "SnowOverlay", NotificationManager.IMPORTANCE_LOW));
                   if (Build.VERSION.SDK_INT >= 34) startForeground(1, notif(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
                   else startForeground(1, notif());
                   if (!Settings.canDrawOverlays(this)) { stopSelf(); return; }
-
                   wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-                  wv = new WebView(this);
-                  wv.setBackgroundColor(Color.TRANSPARENT);
-                  wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                  wv = new WebView(this); wv.setBackgroundColor(Color.TRANSPARENT); wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
                   wv.setWebChromeClient(new WebChromeClient());
                   wv.setOnTouchListener((v, e) -> { if (inter) rstTimer(); return false; });
                   wv.setWebViewClient(new WebViewClient() {
-                      @Override public void onPageFinished(WebView v, String u) {
-                          js("if(window.SnowOverlay){SnowOverlay.setSettingsButtonVisible(" + inter + ");SnowOverlay.setAutoColliders(" + lastJson + ");}");
-                      }
+                      @Override public void onPageFinished(WebView v, String u) { js("if(window.SnowOverlay)SnowOverlay.setSettingsButtonVisible(" + inter + ");"); }
                   });
-                  WebSettings s = wv.getSettings();
-                  s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(true);
-
+                  WebSettings s = wv.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(true);
                   int[] sz = scrSize();
                   p = new WindowManager.LayoutParams(sz[0], sz[1], WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flg(), PixelFormat.TRANSLUCENT);
                   p.gravity = Gravity.TOP | Gravity.START;
                   if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-                  wm.addView(wv, p);
-                  wv.loadUrl("file:///android_asset/index.html");
+                  wm.addView(wv, p); wv.loadUrl("file:///android_asset/index.html");
 
                   float d = getResources().getDisplayMetrics().density;
-                  bar = new LinearLayout(this);
-                  Button ex = new Button(this);
-                  ex.setText("✕ ВЕРНУТЬ УПРАВЛЕНИЕ"); ex.setAllCaps(false); ex.setTextSize(13.5f);
-                  ex.setTextColor(Color.WHITE); ex.setBackgroundColor(Color.parseColor("#E6FF2A5F"));
-                  ex.setPadding((int)(18*d), (int)(10*d), (int)(18*d), (int)(10*d));
-                  ex.setOnClickListener(v -> setInter(false, "Управление возвращено"));
-                  bar.addView(ex);
+                  bar = new LinearLayout(this); Button ex = new Button(this);
+                  ex.setText("✕ ВЕРНУТЬ УПРАВЛЕНИЕ"); ex.setAllCaps(false); ex.setTextSize(13.5f); ex.setTextColor(Color.WHITE);
+                  ex.setBackgroundColor(Color.parseColor("#E6FF2A5F")); ex.setPadding((int)(18*d), (int)(10*d), (int)(18*d), (int)(10*d));
+                  ex.setOnClickListener(v -> setInter(false, "Управление возвращено")); bar.addView(ex);
                   bp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
                   bp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; bp.y = (int)(44*d);
 
                   sm = (SensorManager) getSystemService(SENSOR_SERVICE);
-                  if (sm != null) {
-                      Sensor a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-                      if (a != null) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_UI);
-                  }
+                  if (sm != null) { Sensor a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER); if (a != null) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_UI); }
               }
-
               private int[] scrSize() {
                   if (Build.VERSION.SDK_INT >= 30 && wm != null) { Rect b = wm.getCurrentWindowMetrics().getBounds(); return new int[]{b.width(), b.height()}; }
                   return new int[]{-1, -1};
@@ -435,22 +333,18 @@ jobs:
               }
               private void rstTimer() { hd.removeCallbacks(autoOff); if (inter) hd.postDelayed(autoOff, 25000); }
               private void setInter(boolean on, String msg) {
-                  if (wv == null || wm == null) return;
-                  inter = on; p.flags = flg();
+                  if (wv == null || wm == null) return; inter = on; p.flags = flg();
                   try { wm.updateViewLayout(wv, p); } catch (Exception ignored) {}
                   if (inter) {
                       if (!barOn) { try { wm.addView(bar, bp); barOn = true; } catch (Exception ignored) {} }
-                      rstTimer();
-                      js("if(window.SnowOverlay)SnowOverlay.setSettingsButtonVisible(true);");
+                      rstTimer(); js("if(window.SnowOverlay)SnowOverlay.setSettingsButtonVisible(true);");
                   } else {
                       hd.removeCallbacks(autoOff);
                       if (barOn) { try { wm.removeView(bar); } catch (Exception ignored) {} barOn = false; }
                       js("if(window.SnowOverlay){SnowOverlay.setSettingsButtonVisible(false);SnowOverlay.closeDrawer();}");
                   }
-                  nm.notify(1, notif());
-                  if (msg != null) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                  nm.notify(1, notif()); if (msg != null) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
               }
-
               @Override public void onConfigurationChanged(Configuration c) {
                   super.onConfigurationChanged(c);
                   if (wv != null && wm != null && p != null) { int[] sz = scrSize(); p.width = sz[0]; p.height = sz[1]; try { wm.updateViewLayout(wv, p); } catch (Exception ignored) {} }
@@ -468,7 +362,7 @@ jobs:
               @Override public void onSensorChanged(SensorEvent e) {
                   if (e.sensor.getType() != Sensor.TYPE_ACCELEROMETER || wv == null) return;
                   float x = e.values[0], y = e.values[1], z = e.values[2]; long now = System.currentTimeMillis();
-                  if (Math.sqrt(x*x + y*y + z*z) > 22.0 && now - lShk > 900) { lShk = now; js("if(window.SnowOverlay)SnowOverlay.shake();"); }
+                  if (Math.sqrt(x*x + y*y + z*z) > 19.5 && now - lShk > 850) { lShk = now; js("if(window.SnowOverlay)SnowOverlay.shake();"); }
                   if (now - lTlt > 150) { lTlt = now; js("if(window.SnowOverlay)SnowOverlay.setTilt(" + String.format(Locale.US, "%.2f", Math.max(-3.5f, Math.min(3.5f, -x*0.42f))) + ");"); }
               }
               @Override public void onAccuracyChanged(Sensor s, int a) {}
@@ -479,123 +373,20 @@ jobs:
               private Notification notif() {
                   Icon ic = Icon.createWithResource(this, R.drawable.ic_snow);
                   return new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_snow)
-                      .setContentTitle("SnowOverlay 2.1")
-                      .setContentText(inter ? "Настройка (выход сверху)" : "Сквозь экран • авто-сдув при скролле")
+                      .setContentTitle("SnowOverlay 2.2").setContentText(inter ? "Настройка (выход сверху)" : "Тонкий слой • встряхни чтобы сдуть")
                       .setOngoing(true)
                       .addAction(new Notification.Action.Builder(ic, inter ? "Сквозь" : "Настройки", pi(1, ACTION_TOGGLE)).build())
                       .addAction(new Notification.Action.Builder(ic, "Сдуть", pi(3, ACTION_SHAKE)).build())
-                      .addAction(new Notification.Action.Builder(ic, "Стоп", pi(2, ACTION_STOP)).build())
-                      .build();
+                      .addAction(new Notification.Action.Builder(ic, "Стоп", pi(2, ACTION_STOP)).build()).build();
               }
               @Override public void onDestroy() {
-                  inst = null; hd.removeCallbacksAndMessages(null);
+                  hd.removeCallbacksAndMessages(null);
                   if (sm != null) try { sm.unregisterListener(this); } catch (Exception ignored) {}
                   if (barOn && wm != null) { try { wm.removeView(bar); } catch (Exception ignored) {} barOn = false; }
                   if (wv != null && wm != null) { try { wm.removeView(wv); wv.destroy(); } catch (Exception ignored) {} wv = null; }
                   super.onDestroy();
               }
               @Override public IBinder onBind(Intent i) { return null; }
-          }
-          EOF
-
-          cat << 'EOF' > src/com/snowoverlay/app/SnowAccessibilityService.java
-          package com.snowoverlay.app;
-          import android.accessibilityservice.AccessibilityService;
-          import android.graphics.Rect;
-          import android.os.*;
-          import android.util.DisplayMetrics;
-          import android.view.WindowManager;
-          import android.view.accessibility.*;
-          import java.util.*;
-
-          public class SnowAccessibilityService extends AccessibilityService {
-              private final Handler hd = new Handler(Looper.getMainLooper());
-              private final Runnable task = this::scan;
-              private long lastGust = 0;
-              private String lastPkg = "";
-
-              @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-                  if (e == null) return;
-                  int t = e.getEventType();
-                  long now = System.currentTimeMillis();
-                  if (t == AccessibilityEvent.TYPE_VIEW_SCROLLED && now - lastGust > 90) {
-                      lastGust = now;
-                      int dx = 0, dy = 0;
-                      if (Build.VERSION.SDK_INT >= 28) { dx = e.getScrollDeltaX(); dy = e.getScrollDeltaY(); }
-                      float vx = dx != 0 ? Math.max(-12f, Math.min(12f, -dx * 0.08f)) : (Math.random() > 0.5 ? 4.5f : -4.5f);
-                      float vy = dy != 0 ? Math.max(-9f, Math.min(5f, -dy * 0.06f)) : -4.0f;
-                      SnowService.onScrollGust(vx, vy);
-                  } else if (t == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-                      AccessibilityNodeInfo src = e.getSource();
-                      if (src != null) {
-                          Rect r = new Rect(); src.getBoundsInScreen(r);
-                          int[] sz = scrSize();
-                          if (sz[0] > 0 && sz[1] > 0 && r.width() > 0 && r.height() > 0)
-                              SnowService.onTapPuff(r.centerX() / (float) sz[0], r.centerY() / (float) sz[1]);
-                      }
-                  }
-                  hd.removeCallbacks(task);
-                  hd.postDelayed(task, 180);
-              }
-              @Override public void onInterrupt() {}
-
-              private boolean isLauncher(String p) {
-                  String s = p.toLowerCase(Locale.US);
-                  return s.contains("miui.home") || s.contains("launcher") || s.endsWith(".home");
-              }
-              private int[] scrSize() {
-                  DisplayMetrics dm = getResources().getDisplayMetrics();
-                  int pw = dm.widthPixels, ph = dm.heightPixels;
-                  WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-                  if (Build.VERSION.SDK_INT >= 30 && wm != null) { Rect b = wm.getCurrentWindowMetrics().getBounds(); pw = b.width(); ph = b.height(); }
-                  return new int[]{pw, ph};
-              }
-              private void scan() {
-                  AccessibilityNodeInfo root = getRootInActiveWindow();
-                  if (root == null) return;
-                  CharSequence pk = root.getPackageName();
-                  if (pk == null) return;
-                  String p = pk.toString();
-                  if ("com.snowoverlay.app".equals(p) || "com.android.systemui".equals(p)) return;
-                  boolean changed = !p.equals(lastPkg);
-                  lastPkg = p;
-                  if (!isLauncher(p)) {
-                      SnowService.updateAutoColliders("[]");
-                      if (changed) SnowService.onScrollGust(0f, -4.0f);
-                      return;
-                  }
-                  int[] sz = scrSize(); int pw = sz[0], ph = sz[1];
-                  float d = getResources().getDisplayMetrics().density;
-                  List<Rect> out = new ArrayList<>();
-                  collect(root, out, new int[]{0}, pw, ph, d);
-                  StringBuilder sb = new StringBuilder("[");
-                  for (int i = 0; i < out.size(); i++) {
-                      Rect r = out.get(i); if (i > 0) sb.append(',');
-                      sb.append(String.format(Locale.US, "{\"nx\":%.4f,\"ny\":%.4f,\"nw\":%.4f,\"nh\":%.4f}",
-                          r.left/(float)pw, r.top/(float)ph, r.width()/(float)pw, r.height()/(float)ph));
-                  }
-                  SnowService.updateAutoColliders(sb.append(']').toString());
-          }
-                        private void collect(AccessibilityNodeInfo n, List<Rect> out, int[] v, int pw, int ph, float d) {
-                  if (n == null || v[0] > 240 || out.size() >= 40 || !n.isVisibleToUser()) return;
-                  v[0]++;
-                  Rect r = new Rect(); n.getBoundsInScreen(r);
-                  int w = r.width(), h = r.height();
-                  if (w <= 0 || h <= 0 || r.right <= 0 || r.bottom <= 0 || r.left >= pw || r.top >= ph) return;
-                  boolean topOk = r.top > (int)(32*d) && r.top < ph - (int)(38*d);
-                  boolean icon = topOk && n.isClickable() && w >= (int)(36*d) && w <= (int)(135*d) && h >= (int)(36*d) && h <= (int)(165*d);
-                  String cls = n.getClassName() != null ? n.getClassName().toString() : "";
-                  boolean wid = topOk && w > (int)(135*d) && w <= (int)(pw*0.94f) && h >= (int)(42*d) && h <= (int)(ph*0.42f) && (cls.contains("Widget") || (n.isClickable() && n.getChildCount() <= 4));
-                  if (icon || wid) {
-                      int in = icon ? Math.max((int)(6*d), w/8) : (int)(10*d);
-                      int sx = r.left + in, sw = Math.max((int)(20*d), w - in*2), sy = r.top + (int)(3*d);
-                      boolean dup = false;
-                      for (Rect o : out) if (Math.abs(o.top - sy) < (int)(12*d) && Math.abs(o.left - sx) < (int)(20*d)) { dup = true; break; }
-                      if (!dup) out.add(new Rect(sx, sy, sx + sw, sy + (int)(4*d)));
-                      if (icon) return;
-                  }
-                  for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out, v, pw, ph, d);
-              }
           }
           EOF
 
