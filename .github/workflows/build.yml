@@ -1,0 +1,426 @@
+name: Build SnowOverlay APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Build APK
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$SDK/build-tools/"* 2>/dev/null | sort -V | tail -n 1)
+          PLAT=$(ls -d "$SDK/platforms/android-"* 2>/dev/null | grep -E 'android-[0-9]+$' | sort -V | tail -n 1)
+          if [ -z "$BT" ] || [ -z "$PLAT" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+            BT="$SDK/build-tools/34.0.0"
+            PLAT="$SDK/platforms/android-34"
+          fi
+
+          HTML_FILE=$(find . -maxdepth 1 -type f -name '*.html' | head -n 1)
+          if [ -z "$HTML_FILE" ]; then
+            echo "ERROR: No .html file found in repo root"
+            exit 1
+          fi
+
+          mkdir -p app/assets app/res/values app/res/drawable app/src/com/snowoverlay/app app/build/gen app/build/classes app/build/dex
+          cp "$HTML_FILE" app/assets/index.html
+          cd app
+
+          cat << 'EOF' > AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.snowoverlay.app"
+              android:versionCode="1"
+              android:versionName="1.0">
+              <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <application
+                  android:label="@string/app_name"
+                  android:icon="@drawable/ic_snow"
+                  android:hardwareAccelerated="true"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".SnowService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Snow overlay drawn on top of screen" />
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">SnowOverlay</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > res/drawable/ic_snow.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:strokeColor="#00E5FF"
+                  android:strokeWidth="2"
+                  android:strokeLineCap="round"
+                  android:pathData="M12,2L12,22M2,12L22,12M4.9,4.9L19.1,19.1M19.1,4.9L4.9,19.1" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > src/com/snowoverlay/app/MainActivity.java
+          package com.snowoverlay.app;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+                      }
+                  }
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setGravity(Gravity.CENTER);
+                  root.setBackgroundColor(Color.BLACK);
+                  root.setPadding(64, 64, 64, 64);
+
+                  TextView title = new TextView(this);
+                  title.setText("SnowOverlay");
+                  title.setTextColor(Color.parseColor("#00E5FF"));
+                  title.setTextSize(26);
+                  title.setGravity(Gravity.CENTER);
+                  root.addView(title);
+
+                  TextView sub = new TextView(this);
+                  sub.setText("1. Выдай доступ поверх окон\n2. Запусти снег\n3. Переключай сдувание кнопкой в шторке уведомлений");
+                  sub.setTextColor(Color.parseColor("#A0AEC0"));
+                  sub.setTextSize(14);
+                  sub.setPadding(0, 24, 0, 56);
+                  sub.setGravity(Gravity.CENTER);
+                  root.addView(sub);
+
+                  Button btnPerm = makeBtn("1. Разрешить поверх окон", "#1A2230", "#FFFFFF");
+                  btnPerm.setOnClickListener(v -> openOverlayPerm());
+                  root.addView(btnPerm);
+
+                  Button btnStart = makeBtn("2. Запустить снег", "#00E5FF", "#000000");
+                  btnStart.setOnClickListener(v -> {
+                      if (!Settings.canDrawOverlays(this)) {
+                          Toast.makeText(this, "Сначала разреши показ поверх окон", Toast.LENGTH_SHORT).show();
+                          openOverlayPerm();
+                          return;
+                      }
+                      startForegroundService(new Intent(this, SnowService.class));
+                      Toast.makeText(this, "Снег запущен!", Toast.LENGTH_SHORT).show();
+                      moveTaskToBack(true);
+                  });
+                  root.addView(btnStart);
+
+                  Button btnToggle = makeBtn("Переключить касания (сдувать / сквозь)", "#1A2230", "#00E5FF");
+                  btnToggle.setOnClickListener(v -> {
+                      try {
+                          Intent i = new Intent(this, SnowService.class);
+                          i.setAction(SnowService.ACTION_TOGGLE);
+                          startService(i);
+                      } catch (Exception ignored) {}
+                  });
+                  root.addView(btnToggle);
+
+                  Button btnStop = makeBtn("Остановить снег", "#2B111E", "#FF5C8A");
+                  btnStop.setOnClickListener(v -> stopService(new Intent(this, SnowService.class)));
+                  root.addView(btnStop);
+
+                  setContentView(root);
+              }
+
+              private Button makeBtn(String text, String bg, String fg) {
+                  Button b = new Button(this);
+                  b.setText(text);
+                  b.setAllCaps(false);
+                  b.setTextSize(15);
+                  b.setBackgroundColor(Color.parseColor(bg));
+                  b.setTextColor(Color.parseColor(fg));
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT,
+                      LinearLayout.LayoutParams.WRAP_CONTENT
+                  );
+                  lp.setMargins(0, 0, 0, 28);
+                  b.setLayoutParams(lp);
+                  b.setPadding(32, 36, 32, 36);
+                  return b;
+              }
+
+              private void openOverlayPerm() {
+                  Intent intent = new Intent(
+                      Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                      Uri.parse("package:" + getPackageName())
+                  );
+                  startActivity(intent);
+              }
+          }
+          EOF
+
+          cat << 'EOF' > src/com/snowoverlay/app/SnowService.java
+          package com.snowoverlay.app;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.graphics.Color;
+          import android.graphics.PixelFormat;
+          import android.graphics.drawable.Icon;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.provider.Settings;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Toast;
+
+          public class SnowService extends Service {
+              public static final String ACTION_TOGGLE = "com.snowoverlay.app.TOGGLE";
+              public static final String ACTION_STOP = "com.snowoverlay.app.STOP";
+              private static final String CH_ID = "snow_overlay_ch";
+
+              private WindowManager wm;
+              private WebView webView;
+              private WindowManager.LayoutParams params;
+              private NotificationManager nm;
+              private boolean interactive = false;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                  createChannel();
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(1, buildNotif(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                  } else {
+                      startForeground(1, buildNotif());
+                  }
+
+                  if (!Settings.canDrawOverlays(this)) {
+                      stopSelf();
+                      return;
+                  }
+
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(Color.TRANSPARENT);
+                  webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          view.evaluateJavascript(
+                              "if(window.SnowOverlay&&window.SnowOverlay.setTransparentMode){window.SnowOverlay.setTransparentMode(true);}",
+                              null
+                          );
+                      }
+                  });
+
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setAllowFileAccess(true);
+                  s.setAllowContentAccess(true);
+
+                  params = new WindowManager.LayoutParams(
+                      WindowManager.LayoutParams.MATCH_PARENT,
+                      WindowManager.LayoutParams.MATCH_PARENT,
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      buildFlags(),
+                      PixelFormat.TRANSLUCENT
+                  );
+                  if (Build.VERSION.SDK_INT >= 28) {
+                      params.layoutInDisplayCutoutMode =
+                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                  }
+
+                  wm.addView(webView, params);
+                  webView.loadUrl("file:///android_asset/index.html");
+              }
+
+              private int buildFlags() {
+                  int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                      | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                      | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                      | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
+                  if (!interactive) {
+                      flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                  }
+                  return flags;
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  if (intent != null && intent.getAction() != null) {
+                      if (ACTION_STOP.equals(intent.getAction())) {
+                          stopSelf();
+                          return START_NOT_STICKY;
+                      }
+                      if (ACTION_TOGGLE.equals(intent.getAction()) && webView != null && wm != null) {
+                          interactive = !interactive;
+                          params.flags = buildFlags();
+                          wm.updateViewLayout(webView, params);
+                          nm.notify(1, buildNotif());
+                          Toast.makeText(
+                              this,
+                              interactive ? "Касания ВКЛ: сдувай снег и жми настройки" : "Касания ВЫКЛ: нажатия идут сквозь снег",
+                              Toast.LENGTH_SHORT
+                          ).show();
+                      }
+                  }
+                  return START_STICKY;
+              }
+
+              private void createChannel() {
+                  NotificationChannel ch = new NotificationChannel(
+                      CH_ID,
+                      "SnowOverlay",
+                      NotificationManager.IMPORTANCE_LOW
+                  );
+                  nm.createNotificationChannel(ch);
+              }
+
+              private Notification buildNotif() {
+                  Intent toggleIntent = new Intent(this, SnowService.class);
+                  toggleIntent.setAction(ACTION_TOGGLE);
+                  PendingIntent piToggle = PendingIntent.getService(
+                      this, 1, toggleIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  Intent stopIntent = new Intent(this, SnowService.class);
+                  stopIntent.setAction(ACTION_STOP);
+                  PendingIntent piStop = PendingIntent.getService(
+                      this, 2, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  return new Notification.Builder(this, CH_ID)
+                      .setSmallIcon(R.drawable.ic_snow)
+                      .setContentTitle("SnowOverlay работает")
+                      .setContentText(interactive ? "Режим: сдувание и настройки" : "Режим: сквозь экран")
+                      .setOngoing(true)
+                      .addAction(new Notification.Action.Builder(
+                          Icon.createWithResource(this, R.drawable.ic_snow),
+                          interactive ? "Сквозь" : "Сдувать",
+                          piToggle).build())
+                      .addAction(new Notification.Action.Builder(
+                          Icon.createWithResource(this, R.drawable.ic_snow),
+                          "Стоп",
+                          piStop).build())
+                      .build();
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (webView != null && wm != null) {
+                      try { wm.removeView(webView); } catch (Exception ignored) {}
+                      try { webView.destroy(); } catch (Exception ignored) {}
+                      webView = null;
+                  }
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+          }
+          EOF
+
+          "$BT/aapt2" compile --dir res -o build/res.zip
+          "$BT/aapt2" link -o build/unsigned.apk \
+            -I "$PLAT/android.jar" \
+            --manifest AndroidManifest.xml \
+            --java build/gen \
+            -A assets \
+            --auto-add-overlay \
+            build/res.zip
+
+          javac -source 8 -target 8 \
+            -classpath "$PLAT/android.jar" \
+            -d build/classes \
+            build/gen/com/snowoverlay/app/R.java \
+            src/com/snowoverlay/app/*.java
+
+          "$BT/d8" --min-api 26 --lib "$PLAT/android.jar" --output build/dex \
+            $(find build/classes -name '*.class')
+
+          cp build/unsigned.apk build/with_dex.apk
+          (cd build/dex && zip -j ../with_dex.apk classes.dex)
+          "$BT/zipalign" -f -p 4 build/with_dex.apk build/aligned.apk
+
+          keytool -genkeypair \
+            -keystore build/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=SnowOverlay,O=User,C=RU"
+
+          "$BT/apksigner" sign \
+            --ks build/debug.keystore \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out SnowOverlay.apk \
+            build/aligned.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnowOverlay-APK
+          path: app/SnowOverlay.apk
