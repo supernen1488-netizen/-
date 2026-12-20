@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Snow Overlay</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: transparent !important;
+    background-color: transparent !important;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+
+  #snowCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: transparent;
+    z-index: 1;
+  }
+
+  /* Невидимая зона в углу для вызова настроек, если кнопка скрыта (тройной тап) */
+  #secretCorner {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 64px;
+    height: 64px;
+    z-index: 15;
+    background: transparent;
+  }
+
+  /* Полупрозрачная кнопка настроек */
+  #fabSettings {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(10, 14, 20, 0.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    color: rgba(255, 255, 255, 0.85);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    z-index: 20;
+    opacity: 0.55;
+    transition: opacity 0.2s, transform 0.15s;
+  }
+
+  #fabSettings:active {
+    transform: scale(0.9);
+    opacity: 1;
+  }
+
+  #fabSettings.hidden {
+    display: none;
+  }
+
+  /* Режим разметки невидимых коллайдеров (иконок/виджетов) */
+  #editLayer {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    display: none;
+    background: rgba(0, 12, 24, 0.28);
+  }
+
+  #editLayer.active {
+    display: block;
+  }
+
+  .edit-toolbar {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(10, 13, 18, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    border-radius: 14px;
+    padding: 8px 12px;
+    color: #eef6ff;
+    font-size: 12px;
+    z-index: 28;
+    backdrop-filter: blur(10px);
+  }
+
+  .edit-btns {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mini-btn {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+
+  .mini-btn.ok {
+    border-color: rgba(0, 229, 255, 0.6);
+    background: rgba(0, 229, 255, 0.2);
+    color: #00e5ff;
+  }
+
+  .mini-btn.del {
+    border-color: rgba(255, 65, 120, 0.5);
+    background: rgba(255, 65, 120, 0.16);
+    color: #ff7aa2;
+  }
+
+  .collider-box {
+    position: fixed;
+    border: 1.5px dashed rgba(0, 229, 255, 0.85);
+    background: rgba(0, 229, 255, 0.14);
+    border-radius: 14px;
+    pointer-events: auto;
+  }
+
+  .collider-box .rm-box {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: #ff2e74;
+    color: #fff;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  #drawPreview {
+    position: fixed;
+    border: 1.5px solid #00e5ff;
+    background: rgba(0, 229, 255, 0.22);
+    border-radius: 14px;
+    display: none;
+    pointer-events: none;
+  }
+
+  /* Панель настроек */
+  #backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 30;
+  }
+
+  #backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #drawer {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 105%);
+    width: 100%;
+    max-width: 480px;
+    max-height: 82dvh;
+    background: rgba(9, 12, 17, 0.94);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 22px 22px 0 0;
+    padding: 12px 18px max(22px, env(safe-area-inset-bottom));
+    color: #f3f7ff;
+    z-index: 40;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  #drawer.open {
+    transform: translate(-50%, 0);
+  }
+
+  .handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.22);
+    margin: 0 auto 12px;
+  }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .close {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 17px;
+    cursor: pointer;
+  }
+
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .preset {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cfe0f5;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 8px 4px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .preset.active {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
+    color: #00e5ff;
+  }
+
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 11px;
+  }
+
+  .label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #c2d0e3;
+  }
+
+  .val {
+    color: #00e5ff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 600;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14);
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #00e5ff;
+    box-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
+  }
+
+  .toggles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 12px 0;
+  }
+
+  .chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 11px;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+
+  .chip input {
+    accent-color: #00e5ff;
+    width: 15px;
+    height: 15px;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .btn {
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    background: rgba(0, 229, 255, 0.12);
+    color: #00e5ff;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 10px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+
+  .btn.full {
+    grid-column: 1 / -1;
+    border-color: rgba(139, 92, 246, 0.45);
+    background: rgba(139, 92, 246, 0.16);
+    color: #c4b5fd;
+  }
+
+  .btn.red {
+    border-color: rgba(255, 60, 120, 0.4);
+    background: rgba(255, 60, 120, 0.12);
+    color: #ff6b98;
+  }
+
+  .hint {
+    margin-top: 10px;
+    font-size: 11px;
+    color: #7d8ea6;
+    text-align: center;
+    line-height: 1.35;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="snowCanvas"></canvas>
+
+<div id="secretCorner"></div>
+
+<button id="fabSettings" aria-label="Настройки снега">
+  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+  </svg>
+</button>
+
+<!-- Слой разметки невидимых зон иконок -->
+<div id="editLayer">
+  <div class="edit-toolbar">
+    <span>Обведи пальцем иконки / виджеты</span>
+    <div class="edit-btns">
+      <button class="mini-btn del" id="btnClearBoxes">Сброс</button>
+      <button class="mini-btn ok" id="btnDoneEdit">Готово</button>
+    </div>
+  </div>
+  <div id="boxesContainer"></div>
+  <div id="drawPreview"></div>
+</div>
+
+<!-- Панель настроек -->
+<div id="backdrop"></div>
+<div id="drawer">
+  <div class="handle"></div>
+  <div class="head">
+    <span class="title">Настройки снега</span>
+    <button class="close" id="btnClose">&times;</button>
+  </div>
+
+  <div class="presets">
+    <button class="preset" data-preset="calm">Тихий</button>
+    <button class="preset active" data-preset="snowfall">Снегопад</button>
+    <button class="preset" data-preset="blizzard">Метель</button>
+    <button class="preset" data-preset="powder">Пыльца</button>
+  </div>
+
+  <div class="row">
+    <div class="label"><span>Количество снега</span><span class="val" id="vCount">2400</span></div>
+    <input type="range" id="oCount" min="300" max="4500" step="100" value="2400">
+  </div>
+  <div class="row">
+    <div class="label"><span>Размер крупинок</span><span class="val" id="vSize">1.2 px</span></div>
+    <input type="range" id="oSize" min="0.7" max="2.4" step="0.1" value="1.2">
+  </div>
+  <div class="row">
+    <div class="label"><span>Скорость</span><span class="val" id="vSpeed">1.2x</span></div>
+    <input type="range" id="oSpeed" min="0.3" max="3.0" step="0.1" value="1.2">
+  </div>
+  <div class="row">
+    <div class="label"><span>Ветер</span><span class="val" id="vWind">+0.2</span></div>
+    <input type="range" id="oWind" min="-4.0" max="4.0" step="0.1" value="0.2">
+  </div>
+  <div class="row">
+    <div class="label"><span>Радиус сдувания</span><span class="val" id="vRadius">56 px</span></div>
+    <input type="range" id="oRadius" min="24" max="120" step="2" value="56">
+  </div>
+  <div class="row">
+    <div class="label"><span>Сила сдувания</span><span class="val" id="vForce">1.5x</span></div>
+    <input type="range" id="oForce" min="0.5" max="2.5" step="0.1" value="1.5">
+  </div>
+  <div class="row">
+    <div class="label"><span>Таяние сугробов</span><span class="val" id="vMelt">Выкл</span></div>
+    <input type="range" id="oMelt" min="0" max="10" step="1" value="0">
+  </div>
+
+  <div class="toggles">
+    <label class="chip"><span>Накопление</span><input type="checkbox" id="oAccum" checked></label>
+    <label class="chip"><span>Порывы ветра</span><input type="checkbox" id="oGusts" checked></label>
+    <label class="chip"><span>Гироскоп</span><input type="checkbox" id="oGyro"></label>
+    <label class="chip"><span>Скрыть кнопку</span><input type="checkbox" id="oHideBtn"></label>
+  </div>
+
+  <div class="actions">
+    <button class="btn full" id="btnEditColliders">Разметить невидимые зоны иконок</button>
+    <button class="btn" id="btnShake">Встряхнуть</button>
+    <button class="btn red" id="btnClear">Очистить</button>
+  </div>
+
+  <div class="hint">Если скрыть кнопку, тройной тап в правый верхний угол снова откроет настройки.</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('snowCanvas');
+  const ctx = canvas.getContext('2d', { alpha: true });
+
+  const pileCanvas = document.createElement('canvas');
+  const pileCtx = pileCanvas.getContext('2d');
+
+  const STORAGE_CFG = 'snow_overlay_cfg_v1';
+  const STORAGE_BOX = 'snow_overlay_boxes_v1';
+
+  const cfg = {
+    count: 2400,
+    size: 1.2,
+    speed: 1.2,
+    wind: 0.2,
+    blowRadius: 56,
+    blowForce: 1.5,
+    meltRate: 0,
+    accumulate: true,
+    gusts: true,
+    gyro: false,
+    hideBtn: false
+  };
+
+  function safeLoad(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch { return fallback; }
+  }
+
+  function safeSave(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+
+  Object.assign(cfg, safeLoad(STORAGE_CFG, {}));
+  // Коллайдеры хранятся в долях экрана (0..1), чтобы переживать поворот / ресайз
+  let colliders = safeLoad(STORAGE_BOX, []);
+
+  let W = 0, H = 0, dpr = 1;
+  let cellSize = 2;
+  let gridW = 0, gridH = 0;
+  let solidGrid = new Uint8Array(0);
+  let snowGrid = new Uint8Array(0);
+  let pileImgData = null;
+  let pileBuf32 = null;
+
+  // ABGR для Little-Endian Uint32Array
+  const pack = (r, g, b, a) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  const COL_TOP  = pack(255, 255, 255, 252);
+  const COL_MID  = pack(226, 242, 255, 240);
+  const COL_DEEP = pack(194, 220, 245, 230);
+
+  const MAX_SNOW = 4500;
+  const sx = new Float32Array(MAX_SNOW);
+  const sy = new Float32Array(MAX_SNOW);
+  const svx = new Float32Array(MAX_SNOW);
+  const svy = new Float32Array(MAX_SNOW);
+  const sRad = new Float32Array(MAX_SNOW);
+  const sAlpha = new Float32Array(MAX_SNOW);
+  const sPhase = new Float32Array(MAX_SNOW);
+  const sLayer = new Uint8Array(MAX_SNOW);
+
+  const MAX_BLOWN = 4500;
+  const bx = new Float32Array(MAX_BLOWN);
+  const by = new Float32Array(MAX_BLOWN);
+  const bvx = new Float32Array(MAX_BLOWN);
+  const bvy = new Float32Array(MAX_BLOWN);
+  const blife = new Float32Array(MAX_BLOWN);
+  let blownHead = 0;
+
+  let gyroWind = 0;
+  let frameCount = 0;
+  let simTime = 0;
+  let editMode = false;
+  const pointers = new Map();
+
+  function spawnFlake(i, randomY = false) {
+    const front = Math.random() < 0.85;
+    sLayer[i] = front ? 1 : 0;
+    sx[i] = Math.random() * (W + 120) - 60;
+    sy[i] = randomY ? Math.random() * H : -Math.random() * 50 - 2;
+    svy[i] = front ? (0.85 + Math.random() * 1.15) : (0.4 + Math.random() * 0.5);
+    svx[i] = (Math.random() - 0.5) * 0.4;
+    sRad[i] = front ? (0.65 + Math.random() * 0.7) : (0.45 + Math.random() * 0.35);
+    sAlpha[i] = front ? (0.68 + Math.random() * 0.32) : (0.26 + Math.random() * 0.28);
+    sPhase[i] = Math.random() * Math.PI * 2;
+  }
+
+  function spawnBlown(x, y, vx, vy) {
+    const i = blownHead;
+    blownHead = (blownHead + 1) % MAX_BLOWN;
+    bx[i] = x;
+    by[i] = y;
+    bvx[i] = vx;
+    bvy[i] = vy;
+    blife[i] = 1.0;
+  }
+
+  // Строит маску твёрдых объектов из разметки или из Android Accessibility API
+  function rebuildCollidersMask() {
+    if (!gridW || !gridH) return;
+    solidGrid.fill(0);
+
+    for (const c of colliders) {
+      const x0 = c.norm ? c.x * W : c.x;
+      const y0 = c.norm ? c.y * H : c.y;
+      const w  = c.norm ? c.w * W : c.w;
+      const h  = c.norm ? c.h * H : c.h;
+      const x1 = x0 + w;
+      const y1 = y0 + h;
+      const r  = Math.min(c.r ?? 14, w / 2, h / 2);
+      const r2 = r * r;
+
+      const gx0 = Math.max(0, Math.floor(x0 / cellSize));
+      const gx1 = Math.min(gridW - 1, Math.ceil(x1 / cellSize));
+      const gy0 = Math.max(0, Math.floor(y0 / cellSize));
+      const gy1 = Math.min(gridH - 1, Math.ceil(y1 / cellSize));
+
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const cy = gy * cellSize + cellSize * 0.5;
+        const row = gy * gridW;
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const cx = gx * cellSize + cellSize * 0.5;
+          if (cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
+          let inside = true;
+          if (cx < x0 + r && cy < y0 + r) inside = (cx - (x0 + r)) ** 2 + (cy - (y0 + r)) ** 2 <= r2;
+          else if (cx > x1 - r && cy < y0 + r) inside = (cx - (x1 - r)) ** 2 + (cy - (y0 + r)) ** 2 <= r2;
+          else if (cx < x0 + r && cy > y1 - r) inside = (cx - (x0 + r)) ** 2 + (cy - (y1 - r)) ** 2 <= r2;
+          else if (cx > x1 - r && cy > y1 - r) inside = (cx - (x1 - r)) ** 2 + (cy - (y1 - r)) ** 2 <= r2;
+
+          if (inside) {
+            const idx = row + gx;
+            solidGrid[idx] = 1;
+            if (snowGrid[idx]) {
+              snowGrid[idx] = 0;
+              if (Math.random() < 0.6) {
+                spawnBlown(cx, cy - 4, (Math.random() - 0.5) * 4, -2 - Math.random() * 3);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    cellSize = W <= 540 ? 2 : Math.max(2, Math.round(Math.sqrt((W * H) / 140000)));
+    gridW = Math.ceil(W / cellSize);
+    gridH = Math.ceil(H / cellSize);
+
+    pileCanvas.width = gridW;
+    pileCanvas.height = gridH;
+    pileImgData = pileCtx.createImageData(gridW, gridH);
+    pileBuf32 = new Uint32Array(pileImgData.data.buffer);
+
+    solidGrid = new Uint8Array(gridW * gridH);
+    snowGrid = new Uint8Array(gridW * gridH);
+
+    for (let i = 0; i < MAX_SNOW; i++) spawnFlake(i, true);
+    rebuildCollidersMask();
+    if (editMode) renderEditBoxes();
+  }
+
+  function canSettle(gx, gy) {
+    if (gx < 0 || gx >= gridW || gy < 0 || gy >= gridH) return false;
+    const idx = gy * gridW + gx;
+    if (solidGrid[idx] || snowGrid[idx]) return false;
+    if (gy === gridH - 1) return true;
+    const below = idx + gridW;
+    return solidGrid[below] !== 0 || snowGrid[below] !== 0;
+  }
+
+  function depositSnow(px, py) {
+    const gx = Math.floor(px / cellSize);
+    const gy = Math.floor(py / cellSize);
+    if (canSettle(gx, gy)) {
+      snowGrid[gy * gridW + gx] = 1;
+      return true;
+    }
+    if (gy > 0 && canSettle(gx, gy - 1)) {
+      snowGrid[(gy - 1) * gridW + gx] = 1;
+      return true;
+    }
+    return false;
+  }
+
+  function applyBlow(x, y, vx, vy) {
+    const r = cfg.blowRadius;
+    const r2 = r * r;
+    const force = cfg.blowForce;
+
+    const gx0 = Math.max(0, Math.floor((x - r) / cellSize));
+    const gx1 = Math.min(gridW - 1, Math.ceil((x + r) / cellSize));
+    const gy0 = Math.max(0, Math.floor((y - r) / cellSize));
+    const gy1 = Math.min(gridH - 1, Math.ceil((y + r) / cellSize));
+    const speedMag = Math.hypot(vx, vy);
+
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const cy = gy * cellSize + cellSize * 0.5;
+      const dy = cy - y;
+      const row = gy * gridW;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const idx = row + gx;
+        if (!snowGrid[idx]) continue;
+        const cx = gx * cellSize + cellSize * 0.5;
+        const dx = cx - x;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > r2) continue;
+
+        const dist = Math.sqrt(d2) || 1;
+        const falloff = 1 - dist / r;
+        if (falloff < 0.24 && Math.random() > falloff * 3.1) continue;
+
+        snowGrid[idx] = 0;
+        const rad = (2.6 + Math.random() * 2.3) * falloff * force;
+        const pvx = vx * 0.36 * force + (dx / dist) * rad + (Math.random() - 0.5) * 2.1;
+        const pvy = vy * 0.36 * force + (dy / dist) * rad - (1.2 + speedMag * 0.08) * force + (Math.random() - 0.5) * 1.9;
+        spawnBlown(cx, cy, Math.max(-16, Math.min(16, pvx)), Math.max(-16, Math.min(14, pvy)));
+      }
+    }
+
+    const airR2 = (r * 1.45) ** 2;
+    for (let i = 0; i < cfg.count; i++) {
+      const dx = sx[i] - x, dy = sy[i] - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < airR2) {
+        const dist = Math.sqrt(d2) || 1;
+        const k = (1 - dist / (r * 1.45)) * force;
+        svx[i] += (vx * 0.16 + (dx / dist) * 2.1) * k;
+        svy[i] += (vy * 0.16 + (dy / dist) * 1.5 - 0.5) * k;
+      }
+    }
+  }
+
+  function shakeAll() {
+    for (let gy = 0; gy < gridH; gy++) {
+      const row = gy * gridW;
+      for (let gx = 0; gx < gridW; gx++) {
+        const idx = row + gx;
+        if (snowGrid[idx]) {
+          snowGrid[idx] = 0;
+          if (Math.random() < 0.65) {
+            spawnBlown(gx * cellSize, gy * cellSize, (Math.random() - 0.5) * 8, -3 - Math.random() * 5.5);
+          }
+        }
+      }
+    }
+  }
+
+  function clearSnow() {
+    snowGrid.fill(0);
+    blife.fill(0);
+  }
+
+  function stepPilePhysics(curWind) {
+    const dirFlip = (frameCount & 1) === 0;
+    const strongWind = Math.abs(curWind) > 2.2;
+    const meltChance = cfg.meltRate * 0.00045;
+
+    for (let gy = gridH - 2; gy >= 0; gy--) {
+      const row = gy * gridW;
+      const nextRow = row + gridW;
+      const nextRow2 = gy < gridH - 2 ? nextRow + gridW : -1;
+
+      for (let k = 0; k < gridW; k++) {
+        const gx = dirFlip ? k : (gridW - 1 - k);
+        const idx = row + gx;
+        if (!snowGrid[idx]) continue;
+
+        // Падение вниз при исчезновении опоры
+        const below = nextRow + gx;
+        if (!solidGrid[below] && !snowGrid[below]) {
+          snowGrid[idx] = 0;
+          snowGrid[below] = 1;
+          continue;
+        }
+
+        // Осыпание с краёв для естественной формы шапок
+        const d1 = ((gx + gy + frameCount) & 1) === 0 ? -1 : 1;
+        const nx1 = gx + d1;
+        if (nx1 >= 0 && nx1 < gridW) {
+          const diag = nextRow + nx1;
+          if (!solidGrid[diag] && !snowGrid[diag] && !solidGrid[row + nx1]) {
+            const steep = nextRow2 !== -1 && !solidGrid[nextRow2 + nx1] && !snowGrid[nextRow2 + nx1];
+            if ((steep && Math.random() < 0.4) || (!steep && Math.random() < 0.07)) {
+              snowGrid[idx] = 0;
+              snowGrid[diag] = 1;
+              continue;
+            }
+          }
+        }
+
+        // Срыв верхних крупинок при метели
+        if (strongWind && gy > 0 && !snowGrid[idx - gridW] && Math.random() < 0.004 * Math.abs(curWind)) {
+          snowGrid[idx] = 0;
+          spawnBlown(gx * cellSize, gy * cellSize - 2, curWind * 1.4, -0.7 - Math.random() * 1.3);
+          continue;
+        }
+
+        // Таяние верхнего слоя
+        if (meltChance > 0 && (gy === 0 || !snowGrid[idx - gridW])) {
+          if (Math.random() < meltChance) snowGrid[idx] = 0;
+        }
+      }
+    }
+  }
+
+  function renderPile() {
+    pileBuf32.fill(0);
+    const len = gridW * gridH;
+    for (let i = 0; i < len; i++) {
+      if (!snowGrid[i]) continue;
+      if (i < gridW || !snowGrid[i - gridW]) pileBuf32[i] = COL_TOP;
+      else if (i < gridW * 3 || !snowGrid[i - gridW * 3]) pileBuf32[i] = COL_MID;
+      else pileBuf32[i] = COL_DEEP;
+    }
+    pileCtx.putImageData(pileImgData, 0, 0);
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(34, ts - lastTs) / 16.667;
+    lastTs = ts;
+    simTime += dt * 0.016;
+    frameCount++;
+
+    const gust = cfg.gusts ? (Math.sin(simTime * 0.7) * 0.55 + Math.sin(simTime * 1.85) * 0.32) : 0;
+    const curWind = cfg.wind + gust + (cfg.gyro ? gyroWind : 0);
+
+    if (cfg.accumulate) stepPilePhysics(curWind);
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Отрисовка накопленных сугробов с лёгкой тенью (читаются даже на светлых обоях)
+    if (cfg.accumulate) {
+      renderPile();
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.shadowColor = 'rgba(0, 15, 35, 0.32)';
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetY = 1;
+      ctx.drawImage(pileCanvas, 0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Мелкий падающий снег
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < cfg.count; i++) {
+      const front = sLayer[i] === 1;
+      const targetVx = curWind * (front ? 1.0 : 0.45) + Math.sin(simTime * 2.2 + sPhase[i]) * (front ? 0.36 : 0.18);
+      const targetVy = (front ? (1.0 + (i % 7) * 0.14) : (0.5 + (i % 5) * 0.08)) * cfg.speed;
+
+      svx[i] += (targetVx - svx[i]) * 0.06 * dt;
+      svy[i] += (targetVy - svy[i]) * 0.06 * dt;
+
+      const ox = sx[i], oy = sy[i];
+      const nx = ox + svx[i] * dt;
+      const ny = oy + svy[i] * dt;
+
+      let settled = false;
+      if (cfg.accumulate && front && ny >= 0 && ny < H && nx >= 0 && nx < W) {
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(nx - ox), Math.abs(ny - oy)) / cellSize));
+        let px = ox, py = oy;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const cx = ox + (nx - ox) * t;
+          const cy = oy + (ny - oy) * t;
+          const gx = Math.floor(cx / cellSize);
+          const gy = Math.floor(cy / cellSize);
+          if (gx >= 0 && gx < gridW && gy >= 0 && gy < gridH) {
+            const idx = gy * gridW + gx;
+            if (solidGrid[idx] || snowGrid[idx]) {
+              if (depositSnow(px, py)) settled = true;
+              else if (solidGrid[idx]) svx[i] *= -0.2;
+              break;
+            }
+          }
+          px = cx; py = cy;
+        }
+        if (!settled && ny >= H - cellSize) {
+          if (depositSnow(nx, H - cellSize)) settled = true;
+        }
+      }
+
+      if (settled) { spawnFlake(i, false); continue; }
+      sx[i] = nx; sy[i] = ny;
+      if (sy[i] > H + 10) spawnFlake(i, false);
+      else if (sx[i] < -40) sx[i] = W + 20;
+      else if (sx[i] > W + 40) sx[i] = -20;
+
+      const sz = Math.max(1, sRad[i] * cfg.size * 1.4);
+      ctx.globalAlpha = sAlpha[i];
+      ctx.fillRect(sx[i], sy[i], sz, sz);
+    }
+
+    // Взметённые (сдутые) крупинки
+    ctx.fillStyle = '#edf8ff';
+    for (let i = 0; i < MAX_BLOWN; i++) {
+      if (blife[i] <= 0) continue;
+      bvx[i] = bvx[i] * Math.pow(0.955, dt) + curWind * 0.05 * dt;
+      bvy[i] = bvy[i] * Math.pow(0.97, dt) + 0.16 * cfg.speed * dt;
+
+      const ox = bx[i], oy = by[i];
+      const nx = ox + bvx[i] * dt;
+      const ny = oy + bvy[i] * dt;
+      blife[i] -= 0.004 * dt;
+
+      if (cfg.accumulate && bvy[i] > 0.35 && blife[i] < 0.94) {
+        const gx = Math.floor(nx / cellSize);
+        const gy = Math.floor(ny / cellSize);
+        if (gx >= 0 && gx < gridW && gy >= 0 && gy < gridH) {
+          const idx = gy * gridW + gx;
+          if ((solidGrid[idx] || snowGrid[idx]) && depositSnow(ox, oy)) {
+            blife[i] = 0; continue;
+          }
+        }
+        if (ny >= H - cellSize) { depositSnow(nx, H - cellSize); blife[i] = 0; continue; }
+      }
+
+      if (nx < -20 || nx > W + 20 || ny > H + 20 || ny < -80) { blife[i] = 0; continue; }
+      bx[i] = nx; by[i] = ny;
+      const sz = Math.max(1.1, cfg.size * 1.3);
+      ctx.globalAlpha = Math.min(0.95, blife[i] * 1.4);
+      ctx.fillRect(nx, ny, sz, sz);
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  // Сдувание пальцем
+  canvas.addEventListener('pointerdown', (e) => {
+    if (editMode) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    applyBlow(e.clientX, e.clientY, 0, -2.5);
+  }, { passive: true });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (editMode) return;
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(dist / Math.max(8, cfg.blowRadius * 0.35)));
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      applyBlow(p.x + dx * t, p.y + dy * t, Math.max(-28, Math.min(28, dx)), Math.max(-28, Math.min(28, dy)));
+    }
+    p.x = e.clientX;
+    p.y = e.clientY;
+  }, { passive: true });
+
+  canvas.addEventListener('pointerup', (e) => pointers.delete(e.pointerId), { passive: true });
+  canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId), { passive: true });
+
+  window.addEventListener('deviceorientation', (e) => {
+    if (!cfg.gyro || e.gamma === null) return;
+    gyroWind = Math.max(-4, Math.min(4, e.gamma / 12));
+  });
+
+  // --- Режим ручной разметки невидимых иконок/виджетов ---
+  const editLayer = document.getElementById('editLayer');
+  const boxesContainer = document.getElementById('boxesContainer');
+  const drawPreview = document.getElementById('drawPreview');
+  let drawStart = null;
+
+  function renderEditBoxes() {
+    boxesContainer.innerHTML = '';
+    colliders.forEach((c, idx) => {
+      const div = document.createElement('div');
+      div.className = 'collider-box';
+      const x = c.norm ? c.x * W : c.x;
+      const y = c.norm ? c.y * H : c.y;
+      const w = c.norm ? c.w * W : c.w;
+      const h = c.norm ? c.h * H : c.h;
+      div.style.left = x + 'px';
+      div.style.top = y + 'px';
+      div.style.width = w + 'px';
+      div.style.height = h + 'px';
+
+      const rm = document.createElement('button');
+      rm.className = 'rm-box';
+      rm.textContent = '×';
+      rm.addEventListener('pointerdown', (e) => e.stopPropagation());
+      rm.addEventListener('click', (e) => {
+        e.stopPropagation();
+        colliders.splice(idx, 1);
+        safeSave(STORAGE_BOX, colliders);
+        rebuildCollidersMask();
+        renderEditBoxes();
+      });
+      div.appendChild(rm);
+      boxesContainer.appendChild(div);
+    });
+  }
+
+  editLayer.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.edit-toolbar') || e.target.closest('.rm-box')) return;
+    drawStart = { x: e.clientX, y: e.clientY };
+    drawPreview.style.display = 'block';
+    drawPreview.style.left = e.clientX + 'px';
+    drawPreview.style.top = e.clientY + 'px';
+    drawPreview.style.width = '0px';
+    drawPreview.style.height = '0px';
+  });
+
+  editLayer.addEventListener('pointermove', (e) => {
+    if (!drawStart) return;
+    const x = Math.min(drawStart.x, e.clientX);
+    const y = Math.min(drawStart.y, e.clientY);
+    const w = Math.abs(e.clientX - drawStart.x);
+    const h = Math.abs(e.clientY - drawStart.y);
+    drawPreview.style.left = x + 'px';
+    drawPreview.style.top = y + 'px';
+    drawPreview.style.width = w + 'px';
+    drawPreview.style.height = h + 'px';
+  });
+
+  editLayer.addEventListener('pointerup', (e) => {
+    if (!drawStart) return;
+    const x = Math.min(drawStart.x, e.clientX);
+    const y = Math.min(drawStart.y, e.clientY);
+    const w = Math.abs(e.clientX - drawStart.x);
+    const h = Math.abs(e.clientY - drawStart.y);
+    drawStart = null;
+    drawPreview.style.display = 'none';
+
+    if (w >= 18 && h >= 14) {
+      colliders.push({ norm: true, x: x / W, y: y / H, w: w / W, h: h / H, r: 14 });
+      safeSave(STORAGE_BOX, colliders);
+      rebuildCollidersMask();
+      renderEditBoxes();
+    }
+  });
+
+  document.getElementById('btnClearBoxes').addEventListener('click', () => {
+    colliders = [];
+    safeSave(STORAGE_BOX, colliders);
+    rebuildCollidersMask();
+    renderEditBoxes();
+  });
+
+  document.getElementById('btnDoneEdit').addEventListener('click', () => {
+    editMode = false;
+    editLayer.classList.remove('active');
+    rebuildCollidersMask();
+  });
+
+  // --- UI настроек ---
+  const fab = document.getElementById('fabSettings');
+  const drawer = document.getElementById('drawer');
+  const backdrop = document.getElementById('backdrop');
+
+  const toggleDrawer = (open) => {
+    drawer.classList.toggle('open', open);
+    backdrop.classList.toggle('open', open);
+  };
+
+  fab.addEventListener('click', () => toggleDrawer(true));
+  document.getElementById('btnClose').addEventListener('click', () => toggleDrawer(false));
+  backdrop.addEventListener('click', () => toggleDrawer(false));
+
+  // Тройной тап в правый верхний угол, если кнопка настроек скрыта
+  let cornerTaps = 0, cornerTimer = null;
+  document.getElementById('secretCorner').addEventListener('pointerdown', () => {
+    cornerTaps++;
+    clearTimeout(cornerTimer);
+    if (cornerTaps >= 3) {
+      cornerTaps = 0;
+      toggleDrawer(true);
+    } else {
+      cornerTimer = setTimeout(() => { cornerTaps = 0; }, 500);
+    }
+  });
+
+  const setters = {};
+  const bind = (id, vid, key, fmt) => {
+    const el = document.getElementById(id);
+    const vel = document.getElementById(vid);
+    el.value = cfg[key];
+    const upd = (save = false) => {
+      cfg[key] = parseFloat(el.value);
+      vel.textContent = fmt(cfg[key]);
+      if (save) safeSave(STORAGE_CFG, cfg);
+    };
+    el.addEventListener('input', () => {
+      upd(true);
+      document.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
+    });
+    upd(false);
+    setters[key] = (v) => { el.value = v; upd(true); };
+  };
+
+  bind('oCount',  'vCount',  'count',      v => Math.round(v));
+  bind('oSize',   'vSize',   'size',       v => v.toFixed(1) + ' px');
+  bind('oSpeed',  'vSpeed',  'speed',      v => v.toFixed(1) + 'x');
+  bind('oWind',   'vWind',   'wind',       v => (v > 0 ? '+' : '') + v.toFixed(1));
+  bind('oRadius', 'vRadius', 'blowRadius', v => Math.round(v) + ' px');
+  bind('oForce',  'vForce',  'blowForce',  v => v.toFixed(1) + 'x');
+  bind('oMelt',   'vMelt',   'meltRate',   v => v === 0 ? 'Выкл' : v + '/10');
+
+  const bindCheck = (id, key, onChange) => {
+    const el = document.getElementById(id);
+    el.checked = !!cfg[key];
+    el.addEventListener('change', async () => {
+      cfg[key] = el.checked;
+      if (onChange) await onChange(el);
+      safeSave(STORAGE_CFG, cfg);
+    });
+  };
+
+  bindCheck('oAccum', 'accumulate', () => { if (!cfg.accumulate) snowGrid.fill(0); });
+  bindCheck('oGusts', 'gusts');
+  bindCheck('oHideBtn', 'hideBtn', () => fab.classList.toggle('hidden', cfg.hideBtn));
+  bindCheck('oGyro', 'gyro', async (el) => {
+    if (el.checked && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') { el.checked = false; cfg.gyro = false; }
+      } catch { el.checked = false; cfg.gyro = false; }
+    }
+  });
+  fab.classList.toggle('hidden', cfg.hideBtn);
+
+  const presets = {
+    calm:     { count: 1000, size: 1.1, speed: 0.7, wind: 0.1,  gusts: false },
+    snowfall: { count: 2400, size: 1.2, speed: 1.2, wind: 0.2,  gusts: true  },
+    blizzard: { count: 4000, size: 1.1, speed: 2.3, wind: 2.8,  gusts: true  },
+    powder:   { count: 3400, size: 0.8, speed: 0.9, wind: -0.4, gusts: true  }
+  };
+
+  document.querySelectorAll('.preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = presets[btn.dataset.preset];
+      if (!p) return;
+      setters.count(p.count);
+      setters.size(p.size);
+      setters.speed(p.speed);
+      setters.wind(p.wind);
+      cfg.gusts = p.gusts;
+      document.getElementById('oGusts').checked = p.gusts;
+      safeSave(STORAGE_CFG, cfg);
+      document.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  document.getElementById('btnEditColliders').addEventListener('click', () => {
+    toggleDrawer(false);
+    editMode = true;
+    editLayer.classList.add('active');
+    renderEditBoxes();
+  });
+
+  document.getElementById('btnShake').addEventListener('click', shakeAll);
+  document.getElementById('btnClear').addEventListener('click', clearSnow);
+
+  // Готовый JS-мост для Android WebView (Overlay / AccessibilityService / Live Wallpaper)
+  window.SnowOverlay = {
+    setColliders: (rects) => {
+      // rects: [{x, y, w, h, r}] в CSS-пикселях
+      colliders = Array.isArray(rects) ? rects.map(r => ({ ...r, norm: false })) : [];
+      rebuildCollidersMask();
+    },
+    setButtonVisible: (visible) => {
+      cfg.hideBtn = !visible;
+      fab.classList.toggle('hidden', cfg.hideBtn);
+      document.getElementById('oHideBtn').checked = cfg.hideBtn;
+    },
+    blowAt: (x, y, vx = 0, vy = -4) => applyBlow(x, y, vx, vy),
+    shake: shakeAll,
+    clear: clearSnow
+  };
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 120);
+  });
+
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
